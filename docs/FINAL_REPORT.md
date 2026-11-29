@@ -1,5 +1,8 @@
 # Final Report
 
+> **Historical snapshot** — this document predates the WooCommerce publishing work and Kromeku rebrand. For current status use [KROMEKU_FINAL_REPORT](KROMEKU_FINAL_REPORT.md) and [KROMEKU_FEATURE_MATRIX](KROMEKU_FEATURE_MATRIX.md).
+
+
 Date: 29 November 2026  
 Scope: full implementation of the Universal Scraper platform in an initially empty repository.
 

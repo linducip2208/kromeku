@@ -1,5 +1,8 @@
 # Feature Inventory
 
+> **Historical scope note** — sections 5 (orders/P&L/POS) are out of the current product navigation. The canonical feature matrix is [KROMEKU_FEATURE_MATRIX](KROMEKU_FEATURE_MATRIX.md).
+
+
 Legend: **Implemented** = code path, persistence, authorization and tests/verification exist. **Partial** = a real slice exists but a named sub-feature is missing. **Not implemented** = explicitly absent.
 
 ## 1. Platform & tenancy
@@ -83,11 +86,26 @@ Legend: **Implemented** = code path, persistence, authorization and tests/verifi
 | Inventory | Implemented | Per-store SKU stock, reservations, reorder points, immutable movements |
 | Expenses | Implemented | Categories, dates, P&L inclusion |
 | Profit & loss | Implemented | Revenue, COGS, gross, fees, expenses, net, margin, daily series |
-| POS integrations | Partial | CRUD + encrypted credentials + connection status. No provider-specific live order/stock sync worker |
-| Shipping & fulfillment | Implemented | Carrier, tracking number/URL, shipped/delivered timestamps, tracking UI; shipment labels/rates remain external |
+| POS integrations | Out of scope | CRUD + encrypted credentials + connection status. No provider-specific live order/stock sync worker |
+| Shipping & fulfillment | Out of scope (legacy) | Carrier, tracking number/URL, shipped/delivered timestamps, tracking UI; shipment labels/rates remain external |
 | Tax engine | Not implemented | Tax is a manual amount field |
 | Marketplace order sync | Not implemented | Orders can be recorded under any channel; no marketplace API sync |
 | Scheduled product re-sync | Implemented | Daily job re-queues products older than the configured `sync_interval_hours` (50/tenant/day), consuming credits through the batch path |
+
+### WooCommerce publishing (current product focus)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Stores & credentials | Implemented | Multi-store per tenant, AES-GCM encrypted consumer key/secret, connection test |
+| Simple product create/update | Implemented | Official `wc/v3`, create once then update in place |
+| Variable product publishing | Implemented | Parent attributes + variation create/update/delete; mock REST integration test |
+| Preflight | Implemented | Title, price, images, category and variant checks; blocked products never queued |
+| Price rules | Implemented | Per-store markup and rounding for simple and variation prices |
+| Category mapping | Implemented | Exact source category per store + ranked suggestions |
+| Sync | Implemented | Changed-only updates; per-store price/stock/description/image toggles |
+| Review queue | Implemented | Products missing title/price/images or below quality threshold |
+| Price history | Implemented | Snapshot on create and on price/stock change, shown on product detail |
+| Adapter health | Implemented | Success/failure per connector and host with last error code |
 
 ## 6. Data movement
 
@@ -136,12 +154,12 @@ Legend: **Implemented** = code path, persistence, authorization and tests/verifi
 | Retry with backoff | Implemented | 429/5xx/network retries, non-retryable validation fails fast |
 | Auth | Implemented | Email/password → revocable scoped extension token |
 | History | Implemented | Local last 50 submissions |
-| Tests | Implemented | 23 Vitest tests (extractor, API, queue) |
+| Tests | Implemented | 29 Vitest tests (extractor, API, queue) |
 | Published store listing | Not implemented | Load unpacked / package ZIP; store assets and review submission are operational work |
 
 ## 9. Dashboard
 
-23 routes are implemented and browser-verified against real seeded API data:
+25 routes are implemented and browser-verified against real seeded API data:
 
 overview, products, product detail, sources, connectors, extraction jobs, history, stores, orders, purchases, sales, inventory, imports, exports, analytics, profit & loss, integrations, API keys, subscription/billing, users, settings/audit, Chrome extension, onboarding, platform console, login, register, invite acceptance, 404.
 

@@ -1,5 +1,8 @@
 # Master Audit
 
+> **Historical snapshot** — this document predates the WooCommerce publishing work and Kromeku rebrand. For current status use [KROMEKU_FINAL_REPORT](KROMEKU_FINAL_REPORT.md) and [KROMEKU_FEATURE_MATRIX](KROMEKU_FEATURE_MATRIX.md).
+
+
 **Audit date:** 29 November 2026  
 **Repository:** `D:\project laravel\shopeescraper`  
 **Auditor role:** principal architect / backend / extension / security / QA

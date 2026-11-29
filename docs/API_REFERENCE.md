@@ -442,3 +442,41 @@ The machine-readable endpoint inventory is this document; no OpenAPI file is gen
 ## 18. Email
 
 When `SMTP_HOST` and `SMTP_FROM` are configured, invitations are emailed (STARTTLS or implicit TLS on port 465). The API still returns the one-time `accept_url` so delivery failures never block onboarding.
+
+## 19. WooCommerce, catalog quality and adapter health
+
+All routes are tenant-scoped. Store mutations require the dmin (or owner) role.
+
+### WooCommerce
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /woocommerce/stores | List stores (secrets never returned) |
+| POST | /woocommerce/stores | Create store with encrypted REST credentials |
+| GET | /woocommerce/stores/{id} | Store detail |
+| PATCH | /woocommerce/stores/{id} | Update URL, status, sync toggles, markup/rounding, credentials |
+| DELETE | /woocommerce/stores/{id} | Remove store and mappings |
+| POST | /woocommerce/stores/{id}/test | Verify REST credentials and return latency |
+| GET | /woocommerce/stores/{id}/categories | Remote category list |
+| GET | /woocommerce/stores/{id}/category-suggestions?source_category=&title=&limit= | Ranked category suggestions |
+| GET/POST | /woocommerce/stores/{id}/mappings | List/create category mappings |
+| DELETE | /woocommerce/stores/{id}/mappings/{mappingID} | Delete a mapping |
+| POST | /woocommerce/preflight | Validate {store_id, product_ids} before publishing |
+| POST | /woocommerce/publish | Queue {store_ids, product_ids, status}; response {queued, skipped} |
+| POST | /woocommerce/sync | Queue changed mapped products for {store_ids} |
+| GET | /woocommerce/products | Product/store mapping ledger (store_id, status, page) |
+| GET | /woocommerce/stats | Stores, published, failed, pending |
+
+Preflight response items contain 
+eady, ariable, ariant_count, errors (blocking) and warnings (non-blocking). Publish skips blocked products; skipped entries include the same issues. Variable products are created with parent attributes and remote variations; stale variations are deleted on update.
+
+### Catalog quality
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /products/review-queue?limit=100 | Products missing title/price/images or below quality threshold |
+| GET | /products/{id}/price-history?limit=90 | Price/stock snapshots (newest first) |
+| GET | /connectors/health | Success/failure counts per connector and host |
+
+Price snapshots are written on create and whenever price or stock changes during extraction/upsert. Manual product edits currently do not add a snapshot.
+

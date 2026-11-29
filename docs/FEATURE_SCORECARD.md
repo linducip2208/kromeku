@@ -1,5 +1,8 @@
 # Feature Scorecard
 
+> **Historical snapshot** — this document predates the WooCommerce publishing work and Kromeku rebrand. For current status use [KROMEKU_FINAL_REPORT](KROMEKU_FINAL_REPORT.md) and [KROMEKU_FEATURE_MATRIX](KROMEKU_FEATURE_MATRIX.md).
+
+
 **Date:** 29 November 2026  
 **Method:** code inspection + executable evidence (Go tests, MySQL integration tests, extension tests, headless Chrome routes, smoke script, vulnerability scans). Scores are against the rubric below, not against “has a file” impressions.
 

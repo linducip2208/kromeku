@@ -63,6 +63,16 @@ Fields: title, description, URL, external ID, SKU, price, original price, discou
 
 Shopee micro-unit prices are rescaled only when a visible formatted price confirms the division. The extension never calls private marketplace endpoints.
 
+### Shopee-specific reader
+
+- Reads the public embedded product state (`__NEXT_DATA__` / `__INITIAL_STATE__` / JSON scripts) when present.
+- Extracts shop/item IDs from both `-i.shop.item` and `/product/shop/item` URLs.
+- Maps tier variations + models into variant attributes, price, original price, stock and external ID.
+- Reads seller, rating, review count and sold count.
+- Detects `-i.` product URLs and listing links; listing dedupe uses the item ID.
+- Returns stable error codes: `challenge`, `rate_limited`, `requires_login`, `layout_changed`, `no_product_data`, `requires_browser`.
+- Never solves or bypasses a challenge; it reports it so the operator can open the page normally.
+
 ## 6. Listing extraction
 
 - Collects anchors matching product paths, scopes to the nearest card, extracts title/price/image and de-duplicates by canonical URL.
@@ -133,10 +143,11 @@ npm test
 Suites:
 
 - `tests/extractor.test.ts` — JSON-LD, DOM heuristics, Shopee units, Shopify variants, detection, listing.
+- `tests/shopee.test.ts` — URL IDs, embedded state, variants, micro-unit confirmation, challenge code, listing links.
 - `tests/api.test.ts` — login, idempotency header, retry/backoff, 401 handling, validation failure, URL normalization.
 - `tests/queue.test.ts` — retry success, non-retryable failure, dedupe, pause/cancel, stale recovery.
 
-The tests use jsdom and never call a live marketplace.
+Current result: **29 tests across 4 files**. The tests use jsdom and never call a live marketplace.
 
 ## 11. Security and policy notes
 

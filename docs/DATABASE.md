@@ -20,6 +20,8 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 | `0010_security_shipping.sql` | users.totp_secret/totp_enabled, user_recovery_codes, order carrier/tracking/shipped/delivered |
 | `0011_auth_recovery.sql` | users.email_verified_at (existing rows grandfathered), password_reset_tokens, email_verification_tokens |
 | `0012_rate_limits.sql` | rate_limit_counters for shared login/reset brute-force limits |
+| `0013_woocommerce.sql` | woocommerce_stores, woocommerce_product_map, woocommerce_category_map, plans.max_woocommerce_stores |
+| `0014_pricing_variants.sql` | store price markup/rounding, remote_variation_map, product_price_history, adapter_health |
 
 ## 2. Entity groups
 
@@ -44,6 +46,13 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 - SKU is indexed per tenant; duplicates are flagged via `duplicate_of_id`, never merged silently.
 - `products.attributes` JSON mirrors `product_attributes` rows for fast detail reads.
 - FULLTEXT `(title, description)` exists; search endpoints use `LIKE` for short-token correctness.
+
+### WooCommerce publishing
+- `woocommerce_stores` — tenant store, base URL, AES-GCM encrypted consumer key/secret, sync toggles, default status, markup/rounding, last check/error.
+- `woocommerce_product_map` — unique `(store_id, product_id)`, remote product ID/URL/SKU, remote variation map JSON, status, last sync, last error.
+- `woocommerce_category_map` — unique `(store_id, source_category)` → remote category ID/name.
+- `product_price_history` — price/original/stock snapshot on create or change, with reason and timestamp.
+- `adapter_health` — unique `(tenant_id, connector, host)`, success/failure counts, last success/failure, last error code/message.
 
 ### Work
 - `extraction_sessions` — batch/single progress.
@@ -145,4 +154,5 @@ SELECT status, COUNT(*) FROM jobs GROUP BY status;
 - Tenant `plan` is a denormalized cache; `subscriptions.plan_id` is authoritative.
 - `products.attributes` duplicates rows for read performance.
 - Usage limits are snapshotted per period; a mid-period plan change applies to future counters through the entitlement lookup.
+- `product_price_history` and `adapter_health` grow with activity; add a retention/purge policy before high-volume use.
 - No partitioning yet. For very large job/product tables, partition by month or archive finished jobs.
