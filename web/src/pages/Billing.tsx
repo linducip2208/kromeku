@@ -15,6 +15,7 @@ export function BillingPage() {
   const usage = useQuery<{ usage: UsageSummary; credit_history: CreditEntry[] }>("/usage");
   const invoices = useQuery<Invoice[]>("/invoices?per_page=25");
   const payments = useQuery<Payment[]>("/payments?per_page=25");
+  const billingConfig = useQuery<{ tax_rate_percent: number }>("/billing/config");
 
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
   const [interval, setInterval] = useState<"monthly" | "yearly">("monthly");
@@ -243,7 +244,22 @@ export function BillingPage() {
           </Field>
           <div className="info-tile">
             <span>Amount due</span>
-            <strong>{checkoutPlan ? fmtMoney(interval === "yearly" ? checkoutPlan.price_yearly : checkoutPlan.price_monthly, checkoutPlan.currency) : "—"}</strong>
+            {(() => {
+              const base = checkoutPlan ? (interval === "yearly" ? checkoutPlan.price_yearly : checkoutPlan.price_monthly) : 0;
+              const rate = billingConfig.data?.tax_rate_percent ?? 0;
+              const tax = Math.round(base * rate) / 100;
+              const total = Math.round((base + tax) * 100) / 100;
+              return (
+                <>
+                  <strong>{checkoutPlan ? fmtMoney(total, checkoutPlan.currency) : "—"}</strong>
+                  {rate > 0 && (
+                    <p className="muted small" style={{ marginTop: 6 }}>
+                      {fmtMoney(base, checkoutPlan?.currency ?? "IDR")} + {rate}% tax {fmtMoney(tax, checkoutPlan?.currency ?? "IDR")}
+                    </p>
+                  )}
+                </>
+              );
+            })()}
           </div>
           <p className="muted tiny">
             Yearly billing is prepaid for twelve months. Downgrades take effect at the end of the current period.
@@ -287,6 +303,8 @@ export function BillingPage() {
         {invoiceDetail && (
           <div className="stack">
             <div className="info-grid">
+              <div className="info-tile"><span>Subtotal</span><strong>{fmtMoney(invoiceDetail.subtotal, invoiceDetail.currency)}</strong></div>
+              {invoiceDetail.tax > 0 && <div className="info-tile"><span>Tax</span><strong>{fmtMoney(invoiceDetail.tax, invoiceDetail.currency)}</strong></div>}
               <div className="info-tile"><span>Total</span><strong>{fmtMoney(invoiceDetail.total, invoiceDetail.currency)}</strong></div>
               <div className="info-tile"><span>Status</span><strong><Badge tone={statusTone(invoiceDetail.status)}>{invoiceDetail.status}</Badge></strong></div>
               <div className="info-tile"><span>Period</span><strong>{fmtDate(invoiceDetail.period_start)} → {fmtDate(invoiceDetail.period_end)}</strong></div>

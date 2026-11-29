@@ -40,6 +40,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/invoices", h.invoices)
 		r.Get("/payments", h.payments)
 		r.Post("/payments/{id}/verify", h.verifyPayment)
+		r.Get("/plans", h.plans)
+		r.Patch("/plans/{id}", h.updatePlan)
 		r.Get("/system", h.system)
 	})
 }
@@ -72,6 +74,31 @@ type PlanCount struct {
 	Plan   string  `json:"plan"`
 	Count  int     `json:"count"`
 	MRR    float64 `json:"mrr"`
+}
+
+func (h *Handler) plans(w http.ResponseWriter, r *http.Request) {
+	plans, err := h.billing.AllPlans(r.Context())
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, plans, nil)
+}
+
+func (h *Handler) updatePlan(w http.ResponseWriter, r *http.Request) {
+	var in billing.PlanUpdate
+	if err := httpx.DecodeJSON(w, r, &in, 32<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	id := chi.URLParam(r, "id")
+	plan, err := h.billing.UpdatePlan(r.Context(), id, in)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.Write(r.Context(), h.db, r, "platform.plan_update", "plan", id, nil)
+	httpx.OK(w, r, plan, nil)
 }
 
 func (h *Handler) stats(w http.ResponseWriter, r *http.Request) {

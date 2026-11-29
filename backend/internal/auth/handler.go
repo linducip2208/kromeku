@@ -64,6 +64,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.With(httpapi.RequireRole(RoleAdmin)).Post("/", h.createUser)
 		r.With(httpapi.RequireRole(RoleAdmin)).Patch("/{id}", h.updateUser)
 		r.With(httpapi.RequireRole(RoleAdmin)).Delete("/{id}", h.disableUser)
+		r.With(httpapi.RequireRole(RoleOwner)).Post("/{id}/transfer-owner", h.transferOwner)
 		r.With(httpapi.RequireRole(RoleAdmin)).Get("/invitations", h.listInvites)
 		r.With(httpapi.RequireRole(RoleAdmin)).Post("/invitations", h.invite)
 		r.With(httpapi.RequireRole(RoleAdmin)).Delete("/invitations/{id}", h.revokeInvite)
@@ -306,6 +307,20 @@ func (h *Handler) disableUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit.Write(r.Context(), h.db, r, "user.disable", "user", u.ID, nil)
+	httpx.OK(w, r, u, nil)
+}
+
+func (h *Handler) transferOwner(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	target := chi.URLParam(r, "id")
+	u, err := h.svc.TransferOwnership(r.Context(), p, target)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.Write(r.Context(), h.db, r, "user.transfer_owner", "user", target, map[string]any{
+		"previous_owner": p.UserID,
+	})
 	httpx.OK(w, r, u, nil)
 }
 

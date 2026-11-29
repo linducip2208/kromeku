@@ -26,6 +26,7 @@ func (h *Handler) PublicRoutes(r chi.Router) {
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/plans", h.plans)
+	r.Get("/billing/config", h.config)
 	r.Get("/subscriptions", h.subscription)
 	r.With(httpapi.RequireRole("admin")).Post("/subscriptions/checkout", h.checkout)
 	r.With(httpapi.RequireRole("admin")).Post("/subscriptions/cancel", h.cancel)
@@ -35,6 +36,14 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/payments", h.payments)
 	r.Get("/usage", h.usage)
 	r.Get("/usage/credits", h.credits)
+}
+
+func (h *Handler) config(w http.ResponseWriter, r *http.Request) {
+	rate := 0.0
+	if h.svc.cfg != nil {
+		rate = h.svc.cfg.TaxRatePercent
+	}
+	httpx.OK(w, r, map[string]any{"tax_rate_percent": rate}, nil)
 }
 
 func (h *Handler) plans(w http.ResponseWriter, r *http.Request) {

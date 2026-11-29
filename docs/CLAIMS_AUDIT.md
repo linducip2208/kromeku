@@ -32,11 +32,11 @@ Legend:
 | Remote price/stock diff before update | Real | `backend/internal/woocommerce/diff.go` + tests. |
 | Price and stock history | Real | `price_history` snapshots on create, extraction change and manual edits. |
 | Watchlist monitoring and alerts | Real | `backend/internal/watchlist`, hourly `watch.refresh` in `worker/scheduler.go`. |
-| Image mirroring (Business) | Real | `backend/internal/images/images.go`, `image.mirror` queue job, tenant storage quota. Local storage only, no S3 driver. |
+| Image mirroring (Business) | Real, gated | `backend/internal/images/images.go`, `image.mirror` queue job, tenant storage quota. Requires the `image_mirroring` plan feature; local storage only, no S3 driver. |
 | Multi-store publishing | Real | Store quota enforced by `billing.EnsureWooStoreCapacity`; per-store preflight. |
 | Multi-tenant isolation | Real | Tenant-scoped queries across handlers; isolation tests. |
 | Roles and audit trail | Real | `RequireRole`, `/api/v1/audit-logs`, settings page. |
-| API access (Pro+) | Real | API keys + bearer auth. Not plan-gated yet: Free keys also work (over-delivery, tracked in TODO). |
+| API access (Pro+) | Real, gated | API keys + bearer auth. New keys require the `api_access` feature; existing keys keep working after a downgrade. |
 | Plan limits: products, credits, sources, stores, seats, storage | Real | `0007_seed_plans.sql`, `billing/quota.go`. Store quota: 1/3/10/100 matches the pricing table. |
 | 14-day trial on Pro, then Free | Real | `billing/service.go` (`trialDays = 14`), `billing/lifecycle.go` downgrade. |
 | Credits metered per extraction and ingest | Real | `extraction/service.go`, `products/service.go`, `billing/quota.go`. |
@@ -64,11 +64,21 @@ Legend:
 | `priority_support`, `dedicated_support` | Service commitments. |
 | `sso` | **Removed** in `0017_plan_feature_truth.sql`; SSO/SAML is not implemented. |
 
+## Billing and access changes (2026-11-29)
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Plan catalogue editing from the platform console | Real | `GET/PATCH /platform/plans`, `billing.UpdatePlan`, Plans tab in `/platform`; entitlement cache flushed on save. |
+| Plan feature enforcement | Real | `billing.HasFeature` gates API keys (402), WooCommerce auto-sync (402) and image mirroring (job skipped). |
+| Tax on invoices | Real | `TAX_RATE_PERCENT`; checkout and renewals compute subtotal/tax/total. Live check: Rp 799,000 + Rp 87,890 = Rp 886,890. |
+| Billing email | Real when SMTP is configured | Invoice created, paid, failed, refunded and downgraded emails to owners/admins; no-op without SMTP. |
+| Owner transfer | Real | `POST /users/{id}/transfer-owner` (owner only), transactional demotion, refresh tokens revoked, stored role re-checked so a stale JWT cannot transfer. |
+| Modal overlays | Fixed | `.modal-backdrop` z-index raised above the sticky topbar; headers were previously covered. |
+
 ## Gaps that remain
 
 1. No live WooCommerce store or live Shopee page has been exercised.
-2. `api_access` and `image_mirroring` are not enforced per plan; every tenant can
-   use them. This over-delivers rather than under-delivers, but the pricing
-   table implies gating.
+2. No proration, add-ons/top-ups, coupons or admin-initiated refund/credit-note flow.
 3. Docker Compose has not been run on a clean host.
 4. Load benchmarks stop at test-scale data, not 100k/1M products.
+5. Custom roles, workspace switching, SSO and enforced 2FA policy are not built.

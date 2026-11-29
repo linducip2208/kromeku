@@ -12,6 +12,7 @@ import (
 
 	"universalscraper/internal/apperr"
 	"universalscraper/internal/audit"
+	"universalscraper/internal/billing"
 	"universalscraper/internal/httpx"
 	"universalscraper/internal/identity"
 	"universalscraper/internal/ids"
@@ -37,9 +38,14 @@ type APIKey struct {
 	CreatedAt  time.Time  `json:"created_at"`
 }
 
-type Handler struct{ db *sql.DB }
+type Handler struct {
+	db      *sql.DB
+	billing *billing.Service
+}
 
-func NewHandler(db *sql.DB) *Handler { return &Handler{db: db} }
+func NewHandler(db *sql.DB, billingSvc *billing.Service) *Handler {
+	return &Handler{db: db, billing: billingSvc}
+}
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/api-keys", func(r chi.Router) {
@@ -130,6 +136,18 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := identity.Must(r.Context())
+	if h.billing != nil {
+		ok, err := h.billing.HasFeature(r.Context(), p.TenantID, "api_access")
+		if err != nil {
+			httpx.Fail(w, r, err)
+			return
+		}
+		if !ok {
+			httpx.Fail(w, r, apperr.New(http.StatusPaymentRequired, "plan_feature_required",
+				"API access is included in the Pro plan and above. Upgrade to create API keys."))
+			return
+		}
+	}
 	tok := security.NewOpaqueToken("usk")
 	scopesJSON, _ := json.Marshal(in.Scopes)
 	var expires any

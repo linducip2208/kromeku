@@ -102,6 +102,7 @@ README.md                                     identity, migration count, feature
 - Dashboard WooCommerce page (stores, publish, mapping, activity).
 - Admin dashboard rebuilt to the supplied reference: welcome banner, four KPI cards, 30-day chart, scraping progress, connected-store list, activity feed, job queue, upgrade card and security strip — all bound to real tenant data with empty states.
 - Public landing page rebuilt to the supplied reference: hero with dashboard mock, source strip, eight features, benefit section, four steps, pricing, FAQ and CTA.
+- Billing operations: plan editor in the platform console, enforced plan features (`api_access`, `auto_sync`, `image_mirroring`), configurable tax on checkout/renewals, invoice/paid/failed/refunded/downgrade emails, and owner transfer with stored-role re-checks.
 - Out-of-scope ERP/POS removed from navigation.
 
 ## 5. Features improved
@@ -215,7 +216,7 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Go tests | **83 top-level tests / 9 packages pass** |
+| Go tests | **88 top-level tests / 10 test packages pass** |
 | WooCommerce unit tests | 19 pass |
 | WooCommerce integration test | pass (MySQL + httptest) |
 | Extension Vitest | **29 pass / 4 files** |
@@ -274,7 +275,7 @@ Ready for a controlled pilot on a single API instance + MySQL 8:
 | Category | Score | Basis |
 |---|---|---|
 | Architecture | 9/10 | Clear packages, DI, queue, tenant boundaries; legacy modules retained |
-| Go backend | 9/10 | Builds, vet, 83 tests, scanners clean |
+| Go backend | 9/10 | Builds, vet, 88 tests, scanners clean |
 | Scraper engine | 8.5/10 | Multi-strategy extraction + fixtures; listing backend limited |
 | Marketplace adapters | 7/10 | 7 adapters, fixtures only, no live verification |
 | Chrome extension | 8.5/10 | 29 tests, Shopee embedded-state reader, recovery/idempotency; broad permissions, no live E2E |
@@ -287,7 +288,7 @@ Ready for a controlled pilot on a single API instance + MySQL 8:
 | UI/UX | 8.5/10 | Real data, 24/22 route checks, responsive; no formal a11y audit |
 | Security | 9/10 | SSRF guard, encryption, isolation tests, 0 scanner issues; TLS opt-out, broad extension hosts |
 | Performance | 6.5/10 | Sound design, no benchmark evidence |
-| Testing | 9/10 | 83 Go + 29 extension + mock REST integration + race detector (0 races) |
+| Testing | 9/10 | 88 Go + 29 extension + mock REST integration + race detector (0 races) |
 | Deployment | 8/10 | Binary, Dockerfiles, docs; compose not executed |
 
 **Overall: 8.6 / 10** — commercially usable pilot, not yet a fully verified production launch.

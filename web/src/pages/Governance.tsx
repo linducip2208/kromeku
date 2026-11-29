@@ -17,7 +17,7 @@ interface Invitation {
 
 export function UsersPage() {
   const { push } = useToast();
-  const { user: me, isAdmin } = useAuth();
+  const { user: me, isAdmin, reload } = useAuth();
   const users = useQuery<{ users: User[]; invitations: Invitation[] }>("/users");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -79,6 +79,18 @@ export function UsersPage() {
     }
   };
 
+  const transferOwner = async (user: User) => {
+    if (!window.confirm(`Make ${user.name} the workspace owner? You will become an admin and will be signed out of other sessions.`)) return;
+    try {
+      await api.post(`/users/${user.id}/transfer-owner`);
+      push("Ownership transferred", "success");
+      users.reload();
+      await reload();
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Transfer failed", "error");
+    }
+  };
+
   return (
     <>
       <PageHeader
@@ -119,9 +131,14 @@ export function UsersPage() {
               header: "",
               align: "right",
               render: (u) => isAdmin && u.id !== me?.id && u.role !== "owner" ? (
-                u.status === "active"
-                  ? <Button size="sm" variant="ghost" onClick={() => void update(u, { status: "disabled" })}>Disable</Button>
-                  : <Button size="sm" variant="ghost" onClick={() => void update(u, { status: "active" })}>Enable</Button>
+                <div className="row" style={{ justifyContent: "flex-end", gap: 4 }}>
+                  {me?.role === "owner" && u.status === "active" && (
+                    <Button size="sm" variant="ghost" onClick={() => void transferOwner(u)}>Make owner</Button>
+                  )}
+                  {u.status === "active"
+                    ? <Button size="sm" variant="ghost" onClick={() => void update(u, { status: "disabled" })}>Disable</Button>
+                    : <Button size="sm" variant="ghost" onClick={() => void update(u, { status: "active" })}>Enable</Button>}
+                </div>
               ) : null,
             },
           ]}
@@ -184,7 +201,7 @@ export function UsersPage() {
 
 export function SettingsPage() {
   const { push } = useToast();
-  const { reload, isAdmin } = useAuth();
+  const { reload, isAdmin, entitlements } = useAuth();
   const organization = useQuery<{ organization: Tenant; entitlements: Entitlements }>("/organization");
   const settings = useQuery<{ settings: Record<string, unknown>; defaults: Record<string, unknown> }>("/settings");
   const audit = useQuery<AuditEntry[]>("/audit-logs?per_page=20");
@@ -327,8 +344,18 @@ export function SettingsPage() {
         <Card title="Extraction defaults">
           <div className="stack">
             <label className="checkline">
-              <input type="checkbox" checked={Boolean(values.image_mirroring)} onChange={(e) => setSetting("image_mirroring", e.target.checked)} />
-              <span>Mirror product images to workspace storage</span>
+              <input
+                type="checkbox"
+                checked={Boolean(values.image_mirroring)}
+                disabled={!(entitlements?.features?.includes("image_mirroring") ?? true)}
+                onChange={(e) => setSetting("image_mirroring", e.target.checked)}
+              />
+              <span>
+                Mirror product images to workspace storage
+                {!(entitlements?.features?.includes("image_mirroring") ?? true) && (
+                  <span className="muted tiny"> — Business plan required</span>
+                )}
+              </span>
             </label>
             <Field label="Minimum accepted quality (0–100)">
               <input className="input" type="number" min="0" max="100" value={Number(values.extraction_min_quality ?? 0)} onChange={(e) => setSetting("extraction_min_quality", Number(e.target.value))} />

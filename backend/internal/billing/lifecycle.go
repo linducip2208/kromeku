@@ -148,6 +148,7 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 	if interval == "yearly" {
 		amount = plan.PriceYearly
 	}
+	tax, total := s.taxLines(amount)
 	startStr := periodStart.Format("2006-01-02")
 	var existing int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoices
@@ -177,8 +178,8 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 		if _, err := tx.ExecContext(ctx, `INSERT INTO invoices
 			(id, tenant_id, number, status, currency, subtotal, tax, total, description, plan_id, billing_interval,
 			 period_start, period_end, due_at, issued_at, created_at, updated_at)
-			VALUES (?,?,?,'open',?,?,0,?,?,?,?,?,?,?,?,?,?)`,
-			invoiceID, tenantID, number, plan.Currency, amount, amount, desc, plan.ID, interval,
+			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			invoiceID, tenantID, number, plan.Currency, amount, tax, total, desc, plan.ID, interval,
 			startStr, end.Format("2006-01-02"), due, now, now, now); err != nil {
 			return err
 		}
@@ -189,7 +190,7 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 		if _, err := tx.ExecContext(ctx, `INSERT INTO payments
 			(id, tenant_id, invoice_id, provider, provider_ref, method, amount, currency, status, created_at, updated_at)
 			VALUES (?,?,?,'manual',?,'bank_transfer',?,?,'pending',?,?)`,
-			ids.New(), tenantID, invoiceID, number, amount, plan.Currency, now, now); err != nil {
+			ids.New(), tenantID, invoiceID, number, total, plan.Currency, now, now); err != nil {
 			return err
 		}
 		return notifyTx(ctx, tx, tenantID, "billing", "Renewal invoice created",
@@ -208,6 +209,12 @@ func (s *Service) downgradeToFree(ctx context.Context, tenantID, reason string) 
 	_, _ = s.db.ExecContext(ctx, `INSERT INTO audit_logs (id, tenant_id, actor_type, action, entity_type, entity_id, meta, created_at)
 		VALUES (?,?,'system','billing.downgrade','subscription',?,?,UTC_TIMESTAMP(3))`,
 		ids.New(), tenantID, tenantID, fmt.Sprintf(`{"reason":%q}`, reason))
+	s.sendBillingEmail(ctx, tenantID, "Your workspace moved to the Free plan", fmt.Sprintf(`Hello,
+
+Your paid subscription ended (%s), so the workspace is now on the Free plan.
+
+Paid limits are paused: product, source, seat and storage limits now follow the Free plan. Your data is kept and you can upgrade again at any time from %s
+`, reason, s.billingLink()))
 	return nil
 }
 

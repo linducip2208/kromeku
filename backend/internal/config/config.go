@@ -65,6 +65,7 @@ type Config struct {
 	LegalContactEmail  string
 	LegalJurisdiction  string
 	LegalRetentionDays int
+	TaxRatePercent     float64
 }
 
 // Load builds a configuration from environment variables, applying safe defaults
@@ -122,6 +123,7 @@ func Load() (*Config, error) {
 		LegalContactEmail:     env("LEGAL_CONTACT_EMAIL", ""),
 		LegalJurisdiction:     env("LEGAL_JURISDICTION", "Indonesia"),
 		LegalRetentionDays:    envInt("LEGAL_RETENTION_DAYS", 30),
+		TaxRatePercent:        envFloat("TAX_RATE_PERCENT", 0),
 		EncryptionKey:         []byte(os.Getenv("ENCRYPTION_KEY")),
 	}
 	c.CORSOrigins = splitList(env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080"))

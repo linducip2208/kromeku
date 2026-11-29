@@ -5,6 +5,8 @@ import type { ApiKey, POSIntegration } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, CopyButton, DataTable, EmptyState, Field, Icon, Modal, PageHeader } from "../components/ui";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
 
 export function IntegrationsPage() {
   const { push } = useToast();
@@ -154,6 +156,8 @@ const SCOPES = [
 
 export function ApiKeysPage() {
   const { push } = useToast();
+  const { entitlements } = useAuth();
+  const apiAllowed = entitlements?.features?.includes("api_access") ?? true;
   const list = useQuery<ApiKey[]>("/api-keys");
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -199,8 +203,17 @@ export function ApiKeysPage() {
       <PageHeader
         title="API keys"
         description="Scoped credentials for server-to-server access. Tokens are shown once and stored as SHA-256 digests."
-        actions={<Button variant="primary" icon="plus" onClick={() => { setError(null); setOpen(true); }}>Create key</Button>}
+        actions={<Button variant="primary" icon="plus" disabled={!apiAllowed} onClick={() => { setError(null); setOpen(true); }}>Create key</Button>}
       />
+      {!apiAllowed && (
+        <div className="banner warning">
+          <Icon name="alert" size={16} />
+          <span>API access is available on the Pro plan and above. Existing keys keep working, but new keys are blocked.</span>
+          <div className="banner-action">
+            <Link className="btn btn-primary btn-sm" to="/billing">Upgrade</Link>
+          </div>
+        </div>
+      )}
       <Card padded={false}>
         <DataTable
           rows={list.data ?? []}

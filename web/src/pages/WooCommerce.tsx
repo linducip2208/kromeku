@@ -6,6 +6,7 @@ import type { Product, WooCategory, WooCategoryMap, WooDiff, WooPreflight, WooPr
 import { buildQuery, useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Kpi, Modal, PageHeader, Tabs } from "../components/ui";
 import { useToast } from "../context/ToastContext";
+import { useAuth } from "../context/AuthContext";
 
 type Tab = "stores" | "publish" | "mappings" | "activity";
 
@@ -46,6 +47,8 @@ const blankStore: StoreForm = {
 
 export function WooCommercePage() {
   const { push } = useToast();
+  const { entitlements } = useAuth();
+  const autoSyncAllowed = entitlements?.features?.includes("auto_sync") ?? true;
   const [params, setParams] = useSearchParams();
   const tabParam = params.get("tab");
   const tab: Tab = tabParam === "publish" || tabParam === "mappings" || tabParam === "activity" || tabParam === "stores" ? tabParam : "stores";
@@ -226,7 +229,7 @@ export function WooCommercePage() {
                         sync_stock: s.sync_stock,
                         sync_description: s.sync_description,
                         sync_images: s.sync_images,
-                        auto_sync: s.auto_sync ?? false,
+                        auto_sync: autoSyncAllowed ? (s.auto_sync ?? false) : false,
                       });
                       setFormError(null);
                       setOpen(true);
@@ -297,8 +300,14 @@ export function WooCommercePage() {
               ["verify_ssl", "Verify TLS certificate"],
             ] as const).map(([key, label]) => (
               <label key={key} className="row" style={{ gap: 8, alignItems: "center" }}>
-                <input type="checkbox" checked={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  checked={key === "auto_sync" && !autoSyncAllowed ? false : form[key]}
+                  disabled={key === "auto_sync" && !autoSyncAllowed}
+                  onChange={(e) => setForm({ ...form, [key]: e.target.checked })}
+                />
                 <span className="small">{label}</span>
+                {key === "auto_sync" && !autoSyncAllowed && <Badge tone="warning">Pro</Badge>}
               </label>
             ))}
           </div>

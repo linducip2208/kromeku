@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"universalscraper/internal/config"
+	"universalscraper/internal/mail"
 	"universalscraper/internal/payments"
 )
 
@@ -18,9 +19,14 @@ type Service struct {
 	log       *slog.Logger
 	cfg       *config.Config
 	providers map[string]payments.Provider
+	mailer    mail.Sender
 	cache     sync.Map // tenantID -> cacheEntry
 	now       func() time.Time
 }
+
+// SetMailer enables transactional billing email. A nil sender disables it,
+// which is the default when SMTP is not configured.
+func (s *Service) SetMailer(m mail.Sender) { s.mailer = m }
 
 type cacheEntry struct {
 	e  *Entitlements

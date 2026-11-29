@@ -1109,7 +1109,7 @@ p {
   align-items: flex-start;
   justify-content: center;
   padding: 6vh 16px 16px;
-  z-index: 100;
+  z-index: 2000;
   overflow-y: auto;
   animation: fade-in 0.12s ease-out;
 }

@@ -202,6 +202,15 @@ func (s *Service) CreateStore(ctx context.Context, tenantID string, in StoreInpu
 	if err != nil {
 		return nil, err
 	}
+	if s.billing != nil && boolOr(in.AutoSync, false) {
+		ok, err := s.billing.HasFeature(ctx, tenantID, "auto_sync")
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, apperr.New(402, "plan_feature_required", "Auto-sync is included in the Pro plan and above. Upgrade to enable it.")
+		}
+	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO woocommerce_stores
 		(id, tenant_id, name, base_url, consumer_key, consumer_secret, status, verify_ssl, api_version,
 		 sync_price, sync_stock, sync_description, sync_images, default_status, price_markup_pct, price_rounding,
@@ -308,6 +317,15 @@ func (s *Service) UpdateStore(ctx context.Context, tenantID, id string, in Store
 		args = append(args, *in.PriceRounding)
 	}
 	if in.AutoSync != nil {
+		if *in.AutoSync && s.billing != nil {
+			ok, err := s.billing.HasFeature(ctx, tenantID, "auto_sync")
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return nil, apperr.New(402, "plan_feature_required", "Auto-sync is included in the Pro plan and above. Upgrade to enable it.")
+			}
+		}
 		sets = append(sets, "auto_sync=?")
 		args = append(args, *in.AutoSync)
 	}
@@ -801,6 +819,15 @@ func (s *Service) EnqueuePublish(ctx context.Context, tenantID string, storeIDs,
 // EnqueueAutoSync queues an update for every auto-sync store where this product
 // is already mapped. New products are not auto-published.
 func (s *Service) EnqueueAutoSync(ctx context.Context, tenantID, productID string) (int, error) {
+	if s.billing != nil {
+		ok, err := s.billing.HasFeature(ctx, tenantID, "auto_sync")
+		if err != nil {
+			return 0, err
+		}
+		if !ok {
+			return 0, nil
+		}
+	}
 	rows, err := s.db.QueryContext(ctx, `SELECT m.store_id FROM woocommerce_product_map m
 		JOIN woocommerce_stores st ON st.id = m.store_id AND st.tenant_id = m.tenant_id
 		WHERE m.tenant_id=? AND m.product_id=? AND m.remote_id IS NOT NULL

@@ -99,6 +99,7 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 		Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUser,
 		Password: cfg.SMTPPass, From: cfg.SMTPFrom, FromName: cfg.SMTPFromName,
 	})
+	billingSvc.SetMailer(mailer)
 	authSvc := auth.NewService(db, tm, billingSvc, cfg, log, cipher, mailer)
 	authSvc.SetSharedLimiters(
 		ratelimit.New(db, "auth-login", cfg.LoginPerMin, time.Minute),
@@ -133,6 +134,9 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 		}
 		var enabled bool
 		if json.Unmarshal(raw, &enabled) != nil || !enabled {
+			return
+		}
+		if ok, err := billingSvc.HasFeature(ctx, tenantID, "image_mirroring"); err != nil || !ok {
 			return
 		}
 		for i, u := range urls {
@@ -202,7 +206,7 @@ func (a *App) buildRouter() http.Handler {
 	settingsHandler := settings.NewHandler(a.DB)
 	analyticsHandler := analytics.NewHandler(a.DB)
 	adminHandler := adminRoutes{db: a.DB, log: a.Log, queue: a.Queue, cfg: cfg}
-	apiKeyHandler := apikeys.NewHandler(a.DB)
+	apiKeyHandler := apikeys.NewHandler(a.DB, a.Billing)
 	transferHandler := transfer.NewHandler(a.Transfer, a.Queue, a.DB)
 	commerceHandler := commerce.NewHandler(a.Commerce, a.DB)
 

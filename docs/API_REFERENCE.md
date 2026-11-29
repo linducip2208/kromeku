@@ -183,6 +183,7 @@ The secret is encrypted with AES-256-GCM at rest. Recovery codes are stored as S
 | POST | `/users` | admin | Create a user with a temporary password |
 | PATCH | `/users/{id}` | admin | `{ name?, role?, status? }` |
 | DELETE | `/users/{id}` | admin | Disable user (revokes sessions) |
+| POST | `/users/{id}/transfer-owner` | owner | Promote target to owner; caller becomes admin. Stored role is re-checked. |
 | GET | `/users/invitations` | admin | Pending invitations |
 | POST | `/users/invitations` | admin | `{ email, role }`; returns `accept_url` + `invite_token` once |
 | DELETE | `/users/invitations/{id}` | admin | Revoke |
@@ -350,6 +351,7 @@ Writable settings: `default_currency`, `default_timezone`, `image_mirroring`, `a
 | Method | Path | Description |
 |---|---|---|
 | GET | `/plans` | Public plans |
+| GET | `/billing/config` | `{ tax_rate_percent }` for checkout display |
 | GET | `/subscriptions` | `{ subscription, entitlements, credits_balance }` |
 | POST | `/subscriptions/checkout` | `{ plan_id, interval: monthly|yearly, provider: manual|midtrans|xendit|hmac }` |
 | POST | `/subscriptions/cancel` | Cancel at period end |
@@ -403,6 +405,8 @@ Events are idempotent per `(provider, event_id)`. Amount and currency must match
 | GET | `/platform/invoices` | All invoices |
 | GET | `/platform/payments?status=pending` | Payment verification queue |
 | POST | `/platform/payments/{id}/verify` | `{ tenant_id, evidence }` — audited |
+| GET | `/platform/plans` | Full catalogue, including hidden plans |
+| PATCH | `/platform/plans/{id}` | Edit price, limits, features, visibility; flushes entitlement cache |
 | GET | `/platform/system` | DB/queue/webhook health counters |
 
 ## 16. Curl examples

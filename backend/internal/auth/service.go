@@ -708,6 +708,53 @@ func (s *Service) UpdateUser(ctx context.Context, actor *identity.Principal, use
 	return &pub, nil
 }
 
+// TransferOwnership promotes the target user to owner and demotes the current
+// owner to admin in one transaction. Ownership transfer is deliberately
+// explicit; changing a role through UpdateUser can never grant owner.
+func (s *Service) TransferOwnership(ctx context.Context, actor *identity.Principal, targetUserID string) (*PublicUser, error) {
+	// The JWT role can be stale after a demotion, so re-check the stored role.
+	current, err := s.repo.UserByID(ctx, actor.UserID)
+	if err != nil || current.TenantID != actor.TenantID || current.Role != RoleOwner || current.Status != "active" {
+		return nil, apperr.ErrForbidden
+	}
+	target, err := s.repo.UserByID(ctx, targetUserID)
+	if err != nil || target.TenantID != actor.TenantID {
+		return nil, apperr.ErrNotFound
+	}
+	if target.PlatformAdmin {
+		return nil, apperr.ErrForbidden
+	}
+	if target.Status != "active" {
+		return nil, apperr.New(http.StatusConflict, "user_disabled", "The target user must be active")
+	}
+	if target.Role == RoleOwner {
+		return nil, apperr.New(http.StatusConflict, "already_owner", "This user is already an owner")
+	}
+	err = runTx(ctx, s.db, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET role=?, updated_at=UTC_TIMESTAMP(3)
+			WHERE tenant_id=? AND id=?`, RoleAdmin, actor.TenantID, actor.UserID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE users SET role=?, updated_at=UTC_TIMESTAMP(3)
+			WHERE tenant_id=? AND id=?`, RoleOwner, actor.TenantID, targetUserID); err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Both sessions are refreshed so the new role takes effect immediately.
+	_ = s.repo.RevokeAllRefresh(ctx, actor.UserID)
+	_ = s.repo.RevokeAllRefresh(ctx, targetUserID)
+	u, err := s.repo.UserByID(ctx, targetUserID)
+	if err != nil {
+		return nil, err
+	}
+	pub := u.Public()
+	return &pub, nil
+}
+
 // UpdateTenant updates organization profile fields.
 func (s *Service) UpdateTenant(ctx context.Context, tenantID string, t *Tenant) (*Tenant, error) {
 	cur, err := s.repo.TenantByID(ctx, tenantID)

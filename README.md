@@ -87,7 +87,7 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (**83 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **26 seeded + 24 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
+Latest results: Go tests pass (**88 top-level tests / 10 test packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **26 seeded + 24 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 

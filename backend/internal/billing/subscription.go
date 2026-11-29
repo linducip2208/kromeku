@@ -218,6 +218,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 	if in.Interval == "yearly" {
 		amount = plan.PriceYearly
 	}
+	tax, total := s.taxLines(amount)
 	cur, err := s.Subscription(ctx, tenantID)
 	if err != nil {
 		return nil, err
@@ -270,8 +271,8 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		_, err = tx.ExecContext(ctx, `INSERT INTO invoices
 			(id, tenant_id, number, status, currency, subtotal, tax, total, description, plan_id, billing_interval,
 			 period_start, period_end, due_at, issued_at, created_at, updated_at)
-			VALUES (?,?,?,'open',?,?,0,?,?,?,?,?,?,?,?,?,?)`,
-			invoiceID, tenantID, number, plan.Currency, amount, amount, desc, plan.ID, in.Interval,
+			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			invoiceID, tenantID, number, plan.Currency, amount, tax, total, desc, plan.ID, in.Interval,
 			now.Format("2006-01-02"), periodEnd.Format("2006-01-02"), due, now, now, now)
 		if err != nil {
 			return err
@@ -284,22 +285,22 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		_, err = tx.ExecContext(ctx, `INSERT INTO payments
 			(id, tenant_id, invoice_id, provider, provider_ref, method, amount, currency, status, created_at, updated_at)
 			VALUES (?,?,?,?,?,'checkout',?,?,'pending',?,?)`,
-			paymentID, tenantID, invoiceID, in.Provider, number, amount, plan.Currency, now, now)
+			paymentID, tenantID, invoiceID, in.Provider, number, total, plan.Currency, now, now)
 		if err != nil {
 			return err
 		}
 		inv = &Invoice{ID: invoiceID, TenantID: tenantID, Number: number, Status: "open", Currency: plan.Currency,
-			Subtotal: amount, Total: amount, Description: desc, PlanID: plan.ID, BillingInterval: in.Interval,
+			Subtotal: amount, Tax: tax, Total: total, Description: desc, PlanID: plan.ID, BillingInterval: in.Interval,
 			PeriodStart: now.Format("2006-01-02"), PeriodEnd: periodEnd.Format("2006-01-02"), DueAt: &due, IssuedAt: now}
 		pay = &Payment{ID: paymentID, InvoiceID: invoiceID, InvoiceNumber: number, Provider: in.Provider,
-			ProviderRef: number, Method: "checkout", Amount: amount, Currency: plan.Currency, Status: "pending", CreatedAt: now}
+			ProviderRef: number, Method: "checkout", Amount: total, Currency: plan.Currency, Status: "pending", CreatedAt: now}
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	checkout, cerr := provider.CreateCheckout(ctx, payments.CheckoutRequest{
-		InvoiceID: inv.ID, InvoiceNumber: inv.Number, Amount: amount, Currency: plan.Currency,
+		InvoiceID: inv.ID, InvoiceNumber: inv.Number, Amount: total, Currency: plan.Currency,
 		Description: desc, CustomerName: name, CustomerEmail: email,
 		ReturnURL: strings.TrimRight(s.cfg.PublicURL, "/") + "/billing?invoice=" + inv.Number,
 	})
@@ -312,6 +313,27 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		pay.ProviderRef = checkout.ProviderRef
 	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE payments SET provider_ref=?, updated_at=UTC_TIMESTAMP(3) WHERE id=?`, pay.ProviderRef, pay.ID)
+	body := fmt.Sprintf(`Hello,
+
+An invoice has been created for your Kromeku workspace.
+
+Invoice : %s
+Plan    : %s (%s)
+Subtotal: %s
+Tax     : %s
+Total   : %s
+Due     : %s
+
+Review or pay the invoice here: %s
+`, inv.Number, plan.Name, in.Interval, moneyText(amount, plan.Currency), moneyText(tax, plan.Currency),
+		moneyText(total, plan.Currency), inv.DueAt.Format("2 Jan 2006"), s.billingLink())
+	if checkout != nil && checkout.RedirectURL != "" {
+		body += "\nPayment page: " + checkout.RedirectURL + "\n"
+	}
+	if in.Provider == "manual" {
+		body += "\nA platform administrator verifies bank transfers. The plan activates automatically once the payment is verified.\n"
+	}
+	s.sendBillingEmail(ctx, tenantID, fmt.Sprintf("Invoice %s for %s", inv.Number, plan.Name), body)
 	return &CheckoutResult{Invoice: inv, Payment: pay, Checkout: checkout}, nil
 }
 
@@ -600,12 +622,28 @@ func (s *Service) HandleWebhook(ctx context.Context, providerName string, header
 		_, _ = s.db.ExecContext(ctx, `INSERT INTO notifications (id, tenant_id, kind, title, body, level, created_at)
 			VALUES (?,?,'payment','Payment failed','A payment attempt was declined. The invoice remains open.','error',UTC_TIMESTAMP(3))`,
 			ids.New(), tenantID)
+		s.sendBillingEmail(ctx, tenantID, "Payment failed — "+ev.InvoiceNumber, fmt.Sprintf(`Hello,
+
+A payment attempt for invoice %s was declined.
+
+Amount: %s
+
+The invoice is still open. You can retry from %s or contact support if the problem persists.
+`, ev.InvoiceNumber, moneyText(ev.Amount, ev.Currency), s.billingLink()))
 	case "refunded":
 		_, _ = s.db.ExecContext(ctx, `UPDATE payments SET status='refunded', updated_at=UTC_TIMESTAMP(3) WHERE id=?`, paymentID)
 		_, _ = s.db.ExecContext(ctx, `UPDATE invoices SET status='void', updated_at=UTC_TIMESTAMP(3) WHERE id=? AND status='paid'`, invoiceID)
 		_, _ = s.db.ExecContext(ctx, `INSERT INTO notifications (id, tenant_id, kind, title, body, level, created_at)
 			VALUES (?,?,'payment','Payment refunded','A payment was refunded. Contact support if this is unexpected.','warning',UTC_TIMESTAMP(3))`,
 			ids.New(), tenantID)
+		s.sendBillingEmail(ctx, tenantID, "Payment refunded — "+ev.InvoiceNumber, fmt.Sprintf(`Hello,
+
+A payment for invoice %s has been refunded.
+
+Amount: %s
+
+The related invoice was voided. Contact support if this is unexpected.
+`, ev.InvoiceNumber, moneyText(ev.Amount, ev.Currency)))
 	default:
 		// pending: acknowledge without changing state
 	}
@@ -620,10 +658,14 @@ func (s *Service) markWebhookError(ctx context.Context, provider, eventID, msg s
 
 func (s *Service) markPaid(ctx context.Context, invoiceID, tenantID, paymentID string, ev *payments.Event, provider string) error {
 	now := s.clock()
+	var paidNumber, paidCurrency string
+	var paidTotal float64
+	newlyPaid := false
 	err := s.tx(ctx, func(tx *sql.Tx) error {
-		var invStatus, planID, interval, number string
-		if err := tx.QueryRowContext(ctx, `SELECT status, COALESCE(plan_id,''), billing_interval, number FROM invoices WHERE id=? FOR UPDATE`, invoiceID).
-			Scan(&invStatus, &planID, &interval, &number); err != nil {
+		var invStatus, planID, interval, number, currency string
+		var total float64
+		if err := tx.QueryRowContext(ctx, `SELECT status, COALESCE(plan_id,''), billing_interval, number, currency, total FROM invoices WHERE id=? FOR UPDATE`, invoiceID).
+			Scan(&invStatus, &planID, &interval, &number, &currency, &total); err != nil {
 			return err
 		}
 		_, _ = tx.ExecContext(ctx, `UPDATE payments SET status='succeeded', verified_at=?, evidence=?, provider_ref=?, updated_at=UTC_TIMESTAMP(3)
@@ -631,6 +673,8 @@ func (s *Service) markPaid(ctx context.Context, invoiceID, tenantID, paymentID s
 		if invStatus == "paid" {
 			return nil // idempotent replay
 		}
+		newlyPaid = true
+		paidNumber, paidCurrency, paidTotal = number, currency, total
 		if _, err := tx.ExecContext(ctx, `UPDATE invoices SET status='paid', paid_at=?, updated_at=UTC_TIMESTAMP(3) WHERE id=?`, now, invoiceID); err != nil {
 			return err
 		}
@@ -644,6 +688,17 @@ func (s *Service) markPaid(ctx context.Context, invoiceID, tenantID, paymentID s
 	})
 	if err == nil {
 		s.Invalidate(tenantID)
+		if newlyPaid {
+			s.sendBillingEmail(ctx, tenantID, "Payment received — "+paidNumber, fmt.Sprintf(`Hello,
+
+We received your payment.
+
+Invoice: %s
+Amount : %s
+
+Your plan is active. You can download the invoice from %s
+`, paidNumber, moneyText(paidTotal, paidCurrency), s.billingLink()))
+		}
 	}
 	return err
 }

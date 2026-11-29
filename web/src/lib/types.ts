@@ -423,12 +423,14 @@ export interface Plan {
   max_products: number;
   max_jobs_per_month: number;
   max_sources: number;
+  max_woocommerce_stores: number;
   max_seats: number;
   monthly_credits: number;
   max_concurrent_jobs: number;
   api_rate_limit: number;
   storage_mb: number;
   features: string[];
+  is_public: boolean;
 }
 
 export interface SubscriptionView {
