@@ -123,7 +123,6 @@ For a release artifact:
 npm run package      # runs build then scripts/zip.mjs
 ```
 
-The dashboard exposes a public `/install` page backed by `GET /api/v1/release/extension`. It shows the version, size, SHA-256 and a download button when `EXTENSION_ZIP_PATH` points at the ZIP, plus the Chrome Web Store button when `CHROME_STORE_URL` is set. The Docker image builds the extension and serves the ZIP at `/app/extension.zip`.
 
 ## 10. Tests
 

@@ -196,9 +196,6 @@ export function LoginPage() {
         <p className="auth-alt">
           New here? <Link to="/register">Create a workspace</Link>
         </p>
-        <p className="auth-alt">
-          Using the browser extension? <Link to="/install">Install it</Link>
-        </p>
       </form>
     </AuthShell>
   );

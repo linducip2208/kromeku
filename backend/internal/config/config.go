@@ -64,11 +64,6 @@ type Config struct {
 	LegalContactEmail  string
 	LegalJurisdiction  string
 	LegalRetentionDays int
-	// Extension distribution. The ZIP is built by `npm run package` in
-	// extension/; the store URL stays empty until the listing is published.
-	ExtensionZipPath string
-	ExtensionRepoURL string
-	ChromeStoreURL   string
 }
 
 // Load builds a configuration from environment variables, applying safe defaults
@@ -125,9 +120,6 @@ func Load() (*Config, error) {
 		LegalContactEmail:     env("LEGAL_CONTACT_EMAIL", ""),
 		LegalJurisdiction:     env("LEGAL_JURISDICTION", "Indonesia"),
 		LegalRetentionDays:    envInt("LEGAL_RETENTION_DAYS", 30),
-		ExtensionZipPath:      env("EXTENSION_ZIP_PATH", "../extension/universal-scraper-1.0.0.zip"),
-		ExtensionRepoURL:      env("EXTENSION_REPO_URL", "https://github.com/linducip2208/kromeku"),
-		ChromeStoreURL:        env("CHROME_STORE_URL", ""),
 		EncryptionKey:         []byte(os.Getenv("ENCRYPTION_KEY")),
 	}
 	c.CORSOrigins = splitList(env("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://localhost:8080"))

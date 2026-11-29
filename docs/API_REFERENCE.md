@@ -125,28 +125,6 @@ Returns the operator identity rendered on `/terms` and `/privacy`:
 
 Configured with `LEGAL_ENTITY_NAME`, `LEGAL_ENTITY_ADDRESS`, `LEGAL_CONTACT_EMAIL`, `LEGAL_JURISDICTION`, `LEGAL_RETENTION_DAYS`. Empty values render visible placeholders in the dashboard, so a missing configuration is never shown as a legal entity. The endpoint contains no tenant data.
 
-### `GET /release/extension` — public
-
-Metadata for the install page:
-
-```json
-{
-  "version": "1.0.0",
-  "available": true,
-  "size": 44760,
-  "sha256": "4310bc7b…",
-  "download_url": "/api/v1/release/extension.zip",
-  "store_url": "",
-  "repo_url": "https://github.com/linducip2208/kromeku"
-}
-```
-
-`available` is false and the download returns 404 when `EXTENSION_ZIP_PATH` is missing. `store_url` is empty until `CHROME_STORE_URL` is configured.
-
-### `GET /release/extension.zip` — public
-
-Serves the built extension package as `application/zip` with `X-Content-SHA256`, `Content-Disposition` and 404 when the artifact is absent. `HEAD` is supported.
-
 ### `POST /auth/refresh` — public
 
 ```json

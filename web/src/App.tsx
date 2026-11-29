@@ -3,7 +3,6 @@ import { useAuth } from "./context/AuthContext";
 import { Layout } from "./components/Layout";
 import { AcceptInvitePage, ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage, VerifyEmailPage } from "./pages/AuthPages";
 import { PrivacyPage, TermsPage } from "./pages/LegalPages";
-import { InstallPage } from "./pages/InstallPage";
 import { OverviewPage } from "./pages/Overview";
 import { ProductDetailPage } from "./pages/ProductDetail";
 import { ProductsPage } from "./pages/Products";
@@ -47,7 +46,6 @@ export default function App() {
       <Route path="/verify-email" element={<VerifyEmailPage />} />
       <Route path="/terms" element={<TermsPage />} />
       <Route path="/privacy" element={<PrivacyPage />} />
-      <Route path="/install" element={<InstallPage />} />
 
       <Route element={<Protected />}>
         <Route path="/overview" element={<OverviewPage />} />

@@ -80,9 +80,6 @@ LEGAL_CONTACT_EMAIL=legal@example.com
 LEGAL_JURISDICTION=Indonesia
 LEGAL_RETENTION_DAYS=30
 
-# Extension download page (/install)
-EXTENSION_ZIP_PATH=/opt/universal-scraper/universal-scraper-1.0.0.zip
-CHROME_STORE_URL=
 PLATFORM_ADMIN_EMAIL=admin@example.com
 PLATFORM_ADMIN_PASSWORD=REPLACE_WITH_STRONG_PASSWORD
 MIDTRANS_SERVER_KEY=

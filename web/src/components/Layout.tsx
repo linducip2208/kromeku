@@ -132,7 +132,6 @@ const MENU: MenuGroup[] = [
         items: [
           { to: "/users", label: "Users", icon: "users", hint: "Roles and invites" },
           { to: "/extension", label: "Chrome extension", icon: "extension", hint: "Devices and install" },
-          { to: "/install", label: "Install extension", icon: "imports", hint: "Download ZIP and setup" },
           { to: "/settings", label: "Settings", icon: "settings", hint: "Organization" },
         ],
       },

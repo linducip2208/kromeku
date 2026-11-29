@@ -150,7 +150,6 @@ overview, products, product detail, sources, connectors, extraction jobs, histor
 | Enterprise layout, responsive navigation, topbar, notifications | Implemented |
 | Tillora-derived shell: topbar, mega menu, mobile drawer, 360 px layout | Implemented, browser-verified |
 | Installable PWA: manifest, service worker, offline page, icons | Implemented, manifest + SW verified |
-| Public extension download page (`/install`) with ZIP, version, SHA-256 | Implemented |
 | Real tables with search/filter/sort/pagination | Implemented |
 | Bulk product actions | Implemented |
 | SVG charts from live aggregates | Implemented (no chart library, no synthetic series) |

@@ -78,12 +78,11 @@ cd ../extension && npx tsc --noEmit && npm test && npm run build
 cd web && node scripts/ui-check.mjs http://localhost:8080
 node scripts/empty-account-check.mjs http://localhost:8080
 node scripts/shell-check.mjs
-node scripts/install-check.mjs
 node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (55 functions), **race detector 0 data races**, **gosec 0 open issues**, extension 23 tests pass, dashboard 23 seeded + 22 empty-workspace routes pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, `/install` download page verified, API smoke 33/33, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean.
+Latest results: Go tests pass (55 functions), **race detector 0 data races**, **gosec 0 open issues**, extension 23 tests pass, dashboard 23 seeded + 22 empty-workspace routes pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, API smoke 33/33, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 

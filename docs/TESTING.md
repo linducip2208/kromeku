@@ -94,7 +94,6 @@ node scripts/recovery-check.mjs http://localhost:8090
 - `empty-account-check.mjs` registers a tenant with **no** data and visits 22 routes, failing on blank pages, app error states, HTTP 5xx or console errors. This is what caught the null `by_source` crash on the analytics overview.
 - `recovery-check.mjs` walks the commercial flows in a real browser: Terms/Privacy render, forgot-password returns a development link, reset succeeds and revokes the session, login with the new password works, the unverified banner appears, resend→verify clears it.
 - `legal-config-check.mjs` runs against an instance started with `LEGAL_*` env vars and asserts the configured entity, contact and retention replace the placeholders.
-- `install-check.mjs` verifies `/install` renders the download link served by `/api/v1/release/extension.zip`.
 - `shell-check.mjs` logs in, asserts the desktop burger is hidden, opens a mega menu, checks the PWA manifest and service worker registration, and captures desktop/mobile screenshots.
 - `store-assets.mjs` seeds a demo workspace and captures the Chrome Web Store screenshots in `deploy/chrome-store/screenshots`.
 
@@ -208,5 +207,4 @@ The integration job needs a MySQL 8 service (or a CI service container) and shou
 | `node scripts/ui-check.mjs` | 23 routes pass |
 | `node scripts/empty-account-check.mjs` | 22 routes pass on an empty workspace |
 | `node scripts/shell-check.mjs` | desktop burger hidden, mega menu opens, manifest 200, service worker registered, mobile drawer |
-| `node scripts/install-check.mjs` | `/install` renders the ZIP version and download link |
 | `node scripts/recovery-check.mjs` | recovery, verification and legal pages pass |

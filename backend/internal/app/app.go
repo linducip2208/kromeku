@@ -41,7 +41,6 @@ import (
 	"universalscraper/internal/products"
 	"universalscraper/internal/queue"
 	"universalscraper/internal/ratelimit"
-	"universalscraper/internal/release"
 	"universalscraper/internal/security"
 	"universalscraper/internal/settings"
 	"universalscraper/internal/sources"
@@ -223,7 +222,6 @@ func (a *App) buildRouter() http.Handler {
 		extHandler.PublicRoutes(pub)
 		billingHandler.PublicRoutes(pub)
 		legal.NewHandler(cfg).Routes(pub)
-		release.NewHandler(cfg).Routes(pub)
 	})
 
 	// Authenticated endpoints.
