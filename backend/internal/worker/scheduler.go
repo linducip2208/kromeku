@@ -109,10 +109,19 @@ func (w *Worker) handleMaintenance(ctx context.Context, job *queue.Job) (any, er
 	if err != nil {
 		return nil, err
 	}
+	pricePurged, err := purgeTable(ctx, w.db, `product_price_history`, `captured_at < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 730 DAY)`)
+	if err != nil {
+		return nil, err
+	}
+	healthPurged, err := purgeTable(ctx, w.db, `adapter_health`, `updated_at < DATE_SUB(UTC_TIMESTAMP(3), INTERVAL 180 DAY)`)
+	if err != nil {
+		return nil, err
+	}
 	return map[string]any{
 		"jobs_purged": removed, "idempotency_purged": idemRemoved, "exports_expired": expired,
 		"rate_limit_purged": rateLimited, "reset_tokens_purged": resetPurged,
 		"verify_tokens_purged": verifyPurged, "refresh_tokens_purged": refreshPurged,
+		"price_history_purged": pricePurged, "adapter_health_purged": healthPurged,
 	}, nil
 }
 

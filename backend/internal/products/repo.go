@@ -960,6 +960,32 @@ func (r *Repo) Update(ctx context.Context, tenantID, id string, in UpdateInput, 
 	for _, h := range history {
 		_ = insertHistoryTx(ctx, r.db, tenantID, id, h.kind, h.field, h.oldV, h.newV, actorID, actorType)
 	}
+	priceChanged, stockChanged := false, false
+	for _, h := range history {
+		if h.field == "price" {
+			priceChanged = true
+		}
+		if h.field == "stock" {
+			stockChanged = true
+		}
+	}
+	if priceChanged || stockChanged {
+		var price, original sql.NullFloat64
+		var stock sql.NullInt64
+		var currency string
+		if err := r.db.QueryRowContext(ctx, `SELECT price, original_price, stock, currency
+			FROM products WHERE tenant_id=? AND id=?`, tenantID, id).
+			Scan(&price, &original, &stock, &currency); err == nil {
+			reason := "stock"
+			if priceChanged {
+				reason = "price"
+			}
+			_, _ = r.db.ExecContext(ctx, `INSERT INTO product_price_history
+				(id, tenant_id, product_id, price, original_price, stock, currency, reason, captured_at)
+				VALUES (?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3))`,
+				ids.New(), tenantID, id, price, original, stock, currency, reason)
+		}
+	}
 	return r.Get(ctx, tenantID, id)
 }
 

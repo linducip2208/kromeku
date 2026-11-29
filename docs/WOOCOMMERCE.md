@@ -44,6 +44,11 @@ Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and la
 - A success row is written to `woocommerce_product_map` only after WooCommerce returns a product ID.
 - Failures record the provider message and can be retried from **Sync activity**.
 
+- **Unpublish**: **Sync activity** can move a published product back to draft without deleting it. The mapping becomes `unpublished`.
+- **Concurrency**: publish/unpublish take a MySQL advisory lock per product/store. A concurrent attempt returns `409 publish_locked`; the queue retries later instead of creating duplicates.
+- **Multi-store UI**: select one or more stores in the Publish tab; preflight and queue run per store.
+- **Unpublish** does not remove the mapping, so a later publish updates the same remote product.
+
 ## 5a. Preflight and variants
 
 `POST /api/v1/woocommerce/preflight` returns, per product:
@@ -91,6 +96,8 @@ Variants are read from `product_variants`. If variants exist but have no option 
 
 - Variable products are supported when variants have option attributes and prices; otherwise the product publishes as simple with a warning.
 - Brand/tag/attribute mapping is not implemented (category mapping only).
+- Weight, dimensions, tags and custom attributes are not sent to WooCommerce yet.
+- Catalog changes are not pushed automatically; the operator or scheduler triggers sync. No remote price/stock diff is shown before an update.
 - Scheduled future publishing is not implemented; updates are manual or driven by the tenant sync setting.
 - Images are sent as `images[].src` and let WooCommerce sideload them; remote media attachment IDs are not verified.
 - A real WooCommerce store is required for end-to-end verification; automated tests use a mock REST server.

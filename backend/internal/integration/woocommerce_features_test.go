@@ -225,6 +225,20 @@ func TestPriceHistoryAndAdapterHealth(t *testing.T) {
 		t.Fatalf("latest snapshot = %v", points[0])
 	}
 
+	// A manual price edit through the API must also create a snapshot.
+	status, _, raw = suite.do(t, http.MethodPatch, "/api/v1/products/"+res.Product.ID, s.Token, map[string]any{"price": 13000}, nil)
+	if status != 200 {
+		t.Fatalf("manual price update %d: %s", status, raw)
+	}
+	status, env, raw = suite.do(t, http.MethodGet, "/api/v1/products/"+res.Product.ID+"/price-history", s.Token, nil, nil)
+	if status != 200 {
+		t.Fatalf("price history after edit %d: %s", status, raw)
+	}
+	points = env["data"].([]any)
+	if len(points) < 3 || points[0].(map[string]any)["price"].(float64) != 13000 || points[0].(map[string]any)["reason"] != "price" {
+		t.Fatalf("manual edit snapshot missing: %v", points[0])
+	}
+
 	// Adapter health is recorded for a successful extraction.
 	if _, _, err := suite.app.Extract.ExtractPage(context.Background(), s.TenantID, "", "generic",
 		"https://fixture.example.com/product/health", []byte(`<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Health Item","offers":{"@type":"Offer","price":"1000","priceCurrency":"IDR"}}</script></head><body><h1>Health Item</h1></body></html>`), "text/html"); err != nil {

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"universalscraper/internal/apperr"
@@ -35,11 +36,13 @@ type Service struct {
 	queue    *queue.Queue
 	log      *slog.Logger
 	now      func() time.Time
+	paceMu   sync.Mutex
+	lastHost map[string]time.Time
 }
 
 func NewService(db *sql.DB, fetcher *security.Fetcher, registry *connectors.Registry,
 	productSvc *products.Service, billingSvc *billing.Service, q *queue.Queue, log *slog.Logger) *Service {
-	return &Service{db: db, fetcher: fetcher, registry: registry, products: productSvc, billing: billingSvc, queue: q, log: log, now: time.Now}
+	return &Service{db: db, fetcher: fetcher, registry: registry, products: productSvc, billing: billingSvc, queue: q, log: log, now: time.Now, lastHost: map[string]time.Time{}}
 }
 
 type Session struct {
@@ -169,6 +172,9 @@ func (s *Service) ExtractPage(ctx context.Context, tenantID, sourceID, connector
 	}
 	fetchedAt := s.now().UTC()
 	if len(html) == 0 {
+		if err := s.waitHost(ctx, u.Hostname()); err != nil {
+			return nil, nil, err
+		}
 		res, ferr := s.fetcher.Fetch(ctx, u.String(), nil, 0)
 		if ferr != nil {
 			return nil, nil, mapFetchError(ferr)

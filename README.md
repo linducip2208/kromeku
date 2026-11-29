@@ -9,7 +9,7 @@ This repository started empty (see `docs/KROMEKU_MASTER_AUDIT.md`). Everything b
 | Layer | Technology |
 |---|---|
 | API + worker | Go 1.26.11, chi, MySQL driver, no ORM |
-| Database | MySQL 8 (14 versioned migrations, checksum-guarded) |
+| Database | MySQL 8 (15 versioned migrations, checksum-guarded) |
 | Extension | Manifest V3, TypeScript, esbuild, Vitest |
 | Dashboard | React 18, TypeScript strict, Vite, hand-built SVG charts |
 | Auth | JWT access + rotating refresh, scoped API keys, scoped extension tokens |
@@ -55,8 +55,8 @@ Compose runs MySQL 8.4, the API and a worker. The Docker path is provided as a d
 - **Catalog**: universal product schema, URL canonicalization, price normalization, quality score, duplicate detection (URL, source external ID, SKU), change history, images, variants, attributes.
 - **SaaS**: tenants, users/RBAC, invitations, plans, entitlements, 14-day trial, grace period, credits, transactional usage metering, invoices, PDF export, payments, signature-verified webhooks, platform super-admin console, self-service password reset and email verification.
 - **Commerce removed from scope**: orders, purchases, sales, inventory, expenses and profit & loss remain in the codebase and database for backward compatibility but are no longer reachable from navigation. The product is marketplace → WooCommerce.
-- **WooCommerce**: encrypted per-tenant stores, connection verification, category mapping with suggestions, product publishing (simple and variable products, draft/pending/publish), price markup and rounding, preflight validation, update-in-place instead of duplicate creation, changed-only sync, per-store sync field toggles, failed-publish retry and a product/store mapping ledger.
-- **Shopee**: extension reader for the public embedded product state (item/shop IDs, variants, seller, rating, sold count), `-i.` URL detection, listing links, micro-unit price confirmation, and explicit challenge/error codes instead of guessing.
+- **WooCommerce**: encrypted per-tenant stores, connection verification, category mapping with suggestions, product publishing (simple and variable products, draft/pending/publish), multi-store selection, price markup and rounding, preflight validation, update-in-place, changed-only sync, unpublish-to-draft, per-product/store publish locks, per-store sync field toggles, failed-publish retry and a product/store mapping ledger.
+- **Shopee**: extension reader for the public embedded product state (item/shop IDs, variants, seller, rating, sold count), `-i.` URL detection, listing links, micro-unit price confirmation, explicit challenge/error codes, and per-host pacing for backend fetches.
 - **Catalog quality**: review queue for missing title/price/images or low quality, price/stock history snapshots, and adapter health (success rate, last error code per connector and host).
 - **Operations**: durable MySQL job queue with exponential backoff, dead letters, tenant concurrency, scheduler, image mirroring, import/export pipelines, notifications, audit logs, analytics.
 - **Dashboard**: React SPA with a Tillora-derived shell (topbar, mega menu, mobile drawer), real API data, responsive down to 360 px, installable PWA (manifest, service worker, offline page).
@@ -86,7 +86,7 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (**80 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **25 seeded + 23 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
+Latest results: Go tests pass (**82 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **25 seeded + 23 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 
@@ -123,26 +123,30 @@ docs/        audit, architecture, guides, references
 
 | Document | Contents |
 |---|---|
-| [MASTER_AUDIT](docs/MASTER_AUDIT.md) | Initial repository state and audit |
+| [MASTER_AUDIT](docs/MASTER_AUDIT.md) | Historical initial build audit (pre-WooCommerce) |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | System design and data flow |
-| [FEATURES](docs/FEATURES.md) | Implemented / partial / absent |
+| [FEATURES](docs/FEATURES.md) | Implemented / partial / absent (current WooCommerce focus) |
 | [IMPLEMENTATION_PROGRESS](docs/IMPLEMENTATION_PROGRESS.md) | Acceptance checklist and evidence |
 | [SECURITY_AUDIT](docs/SECURITY_AUDIT.md) | Findings and attack attempts |
 | [INSTALLATION](docs/INSTALLATION.md) | Setup on Windows/Linux |
 | [DEVELOPMENT](docs/DEVELOPMENT.md) | Conventions and workflow |
-| [CHROME_EXTENSION](docs/CHROME_EXTENSION.md) | Extension architecture and usage |
+| [CHROME_EXTENSION](docs/CHROME_EXTENSION.md) | Extension architecture and Shopee extraction |
+| [SCRAPER_ADAPTERS](docs/SCRAPER_ADAPTERS.md) | Adapter contract, coverage, failure codes |
 | [CONNECTOR_DEVELOPMENT](docs/CONNECTOR_DEVELOPMENT.md) | Adding adapters and selector rules |
 | [API_REFERENCE](docs/API_REFERENCE.md) | Endpoints, scopes, errors, examples |
 | [DATABASE](docs/DATABASE.md) | Schema, indexes, retention, backup |
+| [SAAS](docs/SAAS.md) | Tenancy, roles, onboarding, quotas |
+| [BILLING](docs/BILLING.md) | Plans, lifecycle, invoices, payments |
+| [BENCHMARKS](docs/BENCHMARKS.md) | Measured evidence, target datasets, bottlenecks |
 | [SECURITY](docs/SECURITY.md) | Operational security |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | systemd, Nginx, scaling |
 | [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) | Common failures |
 | [TESTING](docs/TESTING.md) | Test suites and CI |
 | [SECURITY_SCANS](docs/SECURITY_SCANS.md) | gosec, govulncheck, race detector results |
 | [BACKUP_RESTORE](docs/BACKUP_RESTORE.md) | Backup runbook and executed restore drill |
-| [FEATURE_SCORECARD](docs/FEATURE_SCORECARD.md) | Evidence-based feature score |
+| [FEATURE_SCORECARD](docs/FEATURE_SCORECARD.md) | Historical score (pre-WooCommerce) |
 | [SALES_READINESS](docs/SALES_READINESS.md) | Commercial readiness, blockers, go-live checklist |
-| [FINAL_REPORT](docs/FINAL_REPORT.md) | Consolidated delivery report |
+| [FINAL_REPORT](docs/FINAL_REPORT.md) | Historical delivery report (pre-WooCommerce) |
 
 ## Scope and compliance
 

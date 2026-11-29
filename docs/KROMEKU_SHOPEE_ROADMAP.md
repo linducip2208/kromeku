@@ -11,17 +11,17 @@ Prinsip: tidak menembus CAPTCHA/anti-bot; pengambilan data tetap dari halaman pu
 | 2.1 Parser Shopee extension (embedded state, item/shop id, varian, error code) | Selesai, diuji fixture; belum live |
 | 2.2 Normalisasi varian | Selesai (ekstraksi + publish variable product) |
 | 2.3 Listing Shopee (`-i.` links, deteksi halaman) | Sebagian; auto-scroll ada, loop pagination khusus belum |
-| 2.4 Error taxonomy | Sebagian (kode challenge/layout/rate-limit di klien & backend, belum ada bucket per domain) |
+| 2.4 Error taxonomy | Sebagian (kode challenge/layout/rate-limit di klien & backend; pacing per-proses per host, belum distributed bucket) |
 | 2.5 Adapter health + fixture | Selesai (tabel health, endpoint, halaman Connectors) |
 | 3.1 Review queue | Selesai |
 | 3.2 Publish preflight | Selesai (belum ada diff harga remote) |
 | 3.3 Aturan harga per store | Selesai (markup + pembulatan) |
 | 3.4 Saran kategori | Selesai (token overlap) |
-| 3.5 Scheduled re-scrape + price history | Sebagian (interval tenant + snapshot harga/stok; belum auto-publish) |
+| 3.5 Scheduled re-scrape + price history | Sebagian (interval tenant + snapshot harga/stok, termasuk edit manual; belum auto-publish) |
 | 3.6 Variable product publishing | Selesai terhadap mock; real store belum diverifikasi |
 | 4 Onboarding wizard | Diperbarui dengan langkah WooCommerce, review, publish |
 | 4 Job center | Sudah ada retry/cancel/pause |
-| 4 Rollback/unpublish | Belum |
+| 4 Rollback/unpublish | Selesai: remote product kembali ke draft, mapping `unpublished` |
 
 ## 1. Kondisi saat ini (jujur)
 

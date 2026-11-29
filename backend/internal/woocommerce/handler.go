@@ -42,6 +42,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.With(httpapi.RequireRole("admin")).Delete("/woocommerce/stores/{id}/mappings/{mappingID}", h.deleteMapping)
 	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/publish", h.publish)
 	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/sync", h.sync)
+	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores/{id}/products/{productID}/unpublish", h.unpublish)
 }
 
 func (h *Handler) listStores(w http.ResponseWriter, r *http.Request) {
@@ -237,6 +238,20 @@ func (h *Handler) stats(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) publish(w http.ResponseWriter, r *http.Request) {
 	h.enqueue(w, r, "woocommerce.publish")
+}
+
+func (h *Handler) unpublish(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	storeID := chi.URLParam(r, "id")
+	productID := chi.URLParam(r, "productID")
+	res, err := h.svc.Unpublish(r.Context(), p.TenantID, storeID, productID)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.Write(r.Context(), h.db, r, "woocommerce.unpublish", "woocommerce_product", productID,
+		map[string]any{"store_id": storeID, "remote_id": res.RemoteID})
+	httpx.OK(w, r, res, nil)
 }
 
 func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {

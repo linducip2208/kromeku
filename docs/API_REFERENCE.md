@@ -445,38 +445,37 @@ When `SMTP_HOST` and `SMTP_FROM` are configured, invitations are emailed (STARTT
 
 ## 19. WooCommerce, catalog quality and adapter health
 
-All routes are tenant-scoped. Store mutations require the dmin (or owner) role.
+All routes are tenant-scoped. Store mutations require the `admin` (or owner) role.
 
 ### WooCommerce
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /woocommerce/stores | List stores (secrets never returned) |
-| POST | /woocommerce/stores | Create store with encrypted REST credentials |
-| GET | /woocommerce/stores/{id} | Store detail |
-| PATCH | /woocommerce/stores/{id} | Update URL, status, sync toggles, markup/rounding, credentials |
-| DELETE | /woocommerce/stores/{id} | Remove store and mappings |
-| POST | /woocommerce/stores/{id}/test | Verify REST credentials and return latency |
-| GET | /woocommerce/stores/{id}/categories | Remote category list |
-| GET | /woocommerce/stores/{id}/category-suggestions?source_category=&title=&limit= | Ranked category suggestions |
-| GET/POST | /woocommerce/stores/{id}/mappings | List/create category mappings |
-| DELETE | /woocommerce/stores/{id}/mappings/{mappingID} | Delete a mapping |
-| POST | /woocommerce/preflight | Validate {store_id, product_ids} before publishing |
-| POST | /woocommerce/publish | Queue {store_ids, product_ids, status}; response {queued, skipped} |
-| POST | /woocommerce/sync | Queue changed mapped products for {store_ids} |
-| GET | /woocommerce/products | Product/store mapping ledger (store_id, status, page) |
-| GET | /woocommerce/stats | Stores, published, failed, pending |
+| GET | `/woocommerce/stores` | List stores (secrets never returned) |
+| POST | `/woocommerce/stores` | Create store with encrypted REST credentials |
+| GET | `/woocommerce/stores/{id}` | Store detail |
+| PATCH | `/woocommerce/stores/{id}` | Update URL, status, sync toggles, markup/rounding, credentials |
+| DELETE | `/woocommerce/stores/{id}` | Remove store and mappings |
+| POST | `/woocommerce/stores/{id}/test` | Verify REST credentials and return latency |
+| GET | `/woocommerce/stores/{id}/categories` | Remote category list |
+| GET | `/woocommerce/stores/{id}/category-suggestions?source_category=&title=&limit=` | Ranked category suggestions |
+| GET/POST | `/woocommerce/stores/{id}/mappings` | List/create category mappings |
+| DELETE | `/woocommerce/stores/{id}/mappings/{mappingID}` | Delete a mapping |
+| POST | `/woocommerce/preflight` | Validate `{store_id, product_ids}` before publishing |
+| POST | `/woocommerce/publish` | Queue `{store_ids, product_ids, status}`; response `{queued, skipped}` |
+| POST | `/woocommerce/stores/{id}/products/{productID}/unpublish` | Move a mapped remote product to draft (`status=unpublished`) |
+| POST | `/woocommerce/sync` | Queue changed mapped products for `{store_ids}` |
+| GET | `/woocommerce/products` | Product/store mapping ledger (`store_id`, `status`, `page`) |
+| GET | `/woocommerce/stats` | Stores, published, failed, pending |
 
-Preflight response items contain 
-eady, ariable, ariant_count, errors (blocking) and warnings (non-blocking). Publish skips blocked products; skipped entries include the same issues. Variable products are created with parent attributes and remote variations; stale variations are deleted on update.
+Preflight response items contain `ready`, `variable`, `variant_count`, `errors` (blocking) and `warnings` (non-blocking). Publish skips blocked products; skipped entries include the same issues. Variable products are created with parent attributes and remote variations; stale variations are deleted on update. Publish/unpublish take a MySQL advisory lock per product/store; a concurrent attempt returns HTTP 409 `publish_locked`.
 
 ### Catalog quality
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | /products/review-queue?limit=100 | Products missing title/price/images or below quality threshold |
-| GET | /products/{id}/price-history?limit=90 | Price/stock snapshots (newest first) |
-| GET | /connectors/health | Success/failure counts per connector and host |
+| GET | `/products/review-queue?limit=100` | Products missing title/price/images or below quality threshold |
+| GET | `/products/{id}/price-history?limit=90` | Price/stock snapshots (newest first) |
+| GET | `/connectors/health` | Success/failure counts per connector and host |
 
-Price snapshots are written on create and whenever price or stock changes during extraction/upsert. Manual product edits currently do not add a snapshot.
-
+Price snapshots are written on create, on extraction changes, and on manual price/stock edits. Maintenance purges price history older than 730 days and adapter health older than 180 days.

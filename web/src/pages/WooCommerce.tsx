@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { fmtDateTime, fmtNumber, statusTone } from "../lib/format";
@@ -123,7 +123,7 @@ export function WooCommercePage() {
         title="WooCommerce"
         description="Publish scraped products to one or many WooCommerce stores through the official REST API."
         actions={<Button variant="primary" icon="plus" onClick={() => { setForm(blankStore); setFormError(null); setOpen(true); }}>Connect store</Button>}
-        meta={<Badge tone="neutral">{storeList.length} stores</Badge>}
+        meta={<Badge tone="neutral">{storeList.length} {storeList.length === 1 ? "store" : "stores"}</Badge>}
       />
 
       <div className="kpi-grid" style={{ marginBottom: 24 }}>
@@ -306,7 +306,7 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
   const { push } = useToast();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [storeID, setStoreID] = useState("");
+  const [storeIDs, setStoreIDs] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState("draft");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<number | null>(null);
@@ -323,11 +323,26 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
     });
   };
 
-  const selectedStore = storeID || stores[0]?.id || "";
+  useEffect(() => {
+    setStoreIDs((prev) => {
+      const next = new Set([...prev].filter((id) => stores.some((s) => s.id === id)));
+      if (next.size === 0 && stores[0]) next.add(stores[0].id);
+      return next;
+    });
+  }, [stores]);
+
+  const toggleStore = (id: string) => {
+    setStoreIDs((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const publish = async () => {
-    if (!selectedStore) {
-      push("Connect a WooCommerce store first", "error");
+    if (storeIDs.size === 0) {
+      push("Select at least one WooCommerce store", "error");
       return;
     }
     if (selected.size === 0) {
@@ -338,26 +353,35 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
     setResult(null);
     setPreflight(null);
     try {
-      const checks = await api.post<WooPreflight[]>("/woocommerce/preflight", {
-        store_id: selectedStore,
-        product_ids: [...selected],
-      });
-      setPreflight(checks.data);
-      const ready = checks.data.filter((item) => item.ready).map((item) => item.product_id);
-      if (ready.length === 0) {
+      const productIDs = [...selected];
+      const checks: WooPreflight[] = [];
+      let queued = 0;
+      let skipped = 0;
+      for (const storeID of storeIDs) {
+        const pre = await api.post<WooPreflight[]>("/woocommerce/preflight", {
+          store_id: storeID,
+          product_ids: productIDs,
+        });
+        checks.push(...pre.data);
+        const ready = pre.data.filter((item) => item.ready).map((item) => item.product_id);
+        if (ready.length === 0) continue;
+        const res = await api.post<{ queued: number; skipped?: WooPreflight[] }>("/woocommerce/publish", {
+          store_ids: [storeID],
+          product_ids: ready,
+          status,
+        });
+        queued += res.data.queued;
+        skipped += res.data.skipped?.length ?? 0;
+      }
+      setPreflight(checks);
+      if (queued === 0) {
         push("No selected product passed preflight. Fix the listed issues first.", "error");
         return;
       }
-      const res = await api.post<{ queued: number; skipped?: WooPreflight[] }>("/woocommerce/publish", {
-        store_ids: [selectedStore],
-        product_ids: ready,
-        status,
-      });
-      setResult(res.data.queued);
-      const skipped = res.data.skipped?.length ?? 0;
+      setResult(queued);
       push(skipped > 0
-        ? `${res.data.queued} queued, ${skipped} skipped by preflight`
-        : `${res.data.queued} product(s) queued for publishing`, skipped > 0 ? "info" : "success");
+        ? `${queued} queued to ${storeIDs.size} store(s), ${skipped} skipped by preflight`
+        : `${queued} product(s) queued to ${storeIDs.size} store(s)`, skipped > 0 ? "info" : "success");
       onQueued();
     } catch (err) {
       push(err instanceof ApiError ? err.message : "Could not queue publishing", "error");
@@ -370,11 +394,20 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
     <div className="stack" style={{ gap: 16 }}>
       <Card>
         <div className="form-grid">
-          <Field label="Store">
-            <select className="select" value={selectedStore} onChange={(e) => setStoreID(e.target.value)}>
-              {stores.length === 0 && <option value="">No active store</option>}
-              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
+          <Field label="Stores">
+            <div className="row" style={{ gap: 10, flexWrap: "wrap", minHeight: 38, alignItems: "center" }}>
+              {stores.length === 0 && <span className="muted small">No active store</span>}
+              {stores.map((s) => (
+                <label key={s.id} className="row" style={{ gap: 6, alignItems: "center" }}>
+                  <input
+                    type="checkbox"
+                    checked={storeIDs.has(s.id)}
+                    onChange={() => toggleStore(s.id)}
+                  />
+                  <span className="small">{s.name}</span>
+                </label>
+              ))}
+            </div>
           </Field>
           <Field label="Publish as">
             <select className="select" value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -395,9 +428,10 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
         {preflight && preflight.length > 0 && (
           <div className="stack" style={{ gap: 6, marginTop: 12 }}>
             {preflight.map((item) => (
-              <div key={item.product_id} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
+              <div key={`${item.store_id}-${item.product_id}`} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
                 <Badge tone={item.ready ? "success" : "danger"} dot>{item.ready ? "ready" : "blocked"}</Badge>
                 <strong className="small">{item.title || item.product_id}</strong>
+                <span className="muted small">{stores.find((s) => s.id === item.store_id)?.name ?? item.store_id}</span>
                 {item.variable && <Badge tone="accent">{item.variant_count} variants</Badge>}
                 {(item.errors ?? []).map((issue) => (
                   <span key={issue} className="small" style={{ color: "var(--danger)" }}>{issue}</span>
@@ -577,6 +611,7 @@ function ActivityPanel({ stores, onRetry }: { stores: WooStore[]; onRetry: () =>
   const maps = useQuery<WooProductMap[]>(path);
   const [busy, setBusy] = useState<string | null>(null);
   const [syncBusy, setSyncBusy] = useState(false);
+  const [unpublishing, setUnpublishing] = useState<string | null>(null);
 
   const syncMapped = async () => {
     const ids = storeID ? [storeID] : stores.map((s) => s.id);
@@ -606,6 +641,21 @@ function ActivityPanel({ stores, onRetry }: { stores: WooStore[]; onRetry: () =>
       push(err instanceof ApiError ? err.message : "Could not queue the retry", "error");
     } finally {
       setBusy(null);
+    }
+  };
+
+  const unpublish = async (m: WooProductMap) => {
+    if (!window.confirm(`Move "${m.product_title || m.product_id}" back to draft in ${m.store_name || "the store"}?`)) return;
+    setUnpublishing(m.id);
+    try {
+      await api.post(`/woocommerce/stores/${m.store_id}/products/${m.product_id}/unpublish`);
+      push("Product moved to draft in WooCommerce", "success");
+      maps.reload();
+      onRetry();
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Could not unpublish", "error");
+    } finally {
+      setUnpublishing(null);
     }
   };
 
@@ -652,7 +702,14 @@ function ActivityPanel({ stores, onRetry }: { stores: WooStore[]; onRetry: () =>
               key: "actions",
               header: "",
               align: "right",
-              render: (m) => <Button size="sm" variant="ghost" loading={busy === m.id} onClick={() => void retry(m)}>Publish again</Button>,
+              render: (m) => (
+                <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>
+                  {(m.status === "published" || m.status === "updated") && (
+                    <Button size="sm" variant="ghost" loading={unpublishing === m.id} onClick={() => void unpublish(m)}>Unpublish</Button>
+                  )}
+                  <Button size="sm" variant="ghost" loading={busy === m.id} onClick={() => void retry(m)}>Publish again</Button>
+                </div>
+              ),
             },
           ]}
         />

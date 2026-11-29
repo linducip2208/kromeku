@@ -83,10 +83,11 @@ Extract public product information from the page the user is viewing and submit 
 | Asset | File | Status |
 |---|---|---|
 | Store icon 128×128 | `../extension/icons/icon128.png` | ready |
-| Screenshot 1 — dashboard overview | `screenshots/01-dashboard-overview.png` (1280×800) | ready |
-| Screenshot 2 — product catalogue | `screenshots/02-product-catalogue.png` (1280×800) | ready |
-| Screenshot 3 — orders | `screenshots/03-orders.png` (1280×800) | ready |
-| Screenshot 4 — billing | `screenshots/04-billing.png` (1280×800) | ready |
+| Screenshot 1 — dashboard overview | `01-dashboard-overview.png` (1280×800) | ready |
+| Screenshot 2 — product catalogue | `02-product-catalogue.png` (1280×800) | ready |
+| Screenshot 3 — WooCommerce stores | `03-woocommerce-stores.png` (1280×800) | ready |
+| Screenshot 4 — review queue | `04-review-queue.png` (1280×800) | ready |
+| Screenshot 5 — billing | `05-billing.png` (1280×800) | ready |
 | Small promo tile 440×280 | `promo-440x280.png` | ready |
 | Extension popup/options shots | not generated | capture manually from `chrome://extensions` after loading `extension/dist`; automated loading of unpacked extensions failed in headless Chrome on the build host |
 

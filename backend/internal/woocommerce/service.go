@@ -589,6 +589,11 @@ func (s *Service) Publish(ctx context.Context, tenantID, storeID, productID, sta
 	if err != nil {
 		return nil, err
 	}
+	release, err := s.acquirePublishLock(ctx, storeID, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	pre, err := s.validateProduct(ctx, tenantID, storeID, productID)
 	if err != nil {
 		return nil, err
@@ -705,6 +710,43 @@ func (s *Service) saveMapping(ctx context.Context, tenantID, storeID, productID 
 		status=VALUES(status), last_synced_at=UTC_TIMESTAMP(3), last_error=NULL, updated_at=UTC_TIMESTAMP(3)`,
 		ids.New(), tenantID, storeID, productID, response.ID, response.SKU, response.Permalink, variationMap, status)
 	return err
+}
+
+// Unpublish moves a mapped remote product back to draft without deleting it.
+func (s *Service) Unpublish(ctx context.Context, tenantID, storeID, productID string) (*PublishResult, error) {
+	client, _, err := s.clientFor(ctx, tenantID, storeID)
+	if err != nil {
+		return nil, err
+	}
+	release, err := s.acquirePublishLock(ctx, storeID, productID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	var remoteID int64
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(remote_id,0) FROM woocommerce_product_map
+		WHERE tenant_id=? AND store_id=? AND product_id=?`, tenantID, storeID, productID).Scan(&remoteID)
+	if err == sql.ErrNoRows || remoteID == 0 {
+		return nil, apperr.New(409, "not_published", "This product is not published to the selected store")
+	}
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.UpdateProduct(ctx, remoteID, map[string]any{"status": "draft"})
+	if err != nil {
+		_ = s.recordFailure(ctx, tenantID, storeID, productID, err)
+		return nil, err
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE woocommerce_product_map
+		SET status='unpublished', last_synced_at=UTC_TIMESTAMP(3), last_error=NULL, updated_at=UTC_TIMESTAMP(3)
+		WHERE tenant_id=? AND store_id=? AND product_id=?`, tenantID, storeID, productID)
+	if err != nil {
+		return nil, err
+	}
+	return &PublishResult{
+		StoreID: storeID, ProductID: productID, RemoteID: response.ID,
+		RemoteURL: response.Permalink, Status: "unpublished", Updated: true,
+	}, nil
 }
 
 func (s *Service) recordFailure(ctx context.Context, tenantID, storeID, productID string, cause error) error {

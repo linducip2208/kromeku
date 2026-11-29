@@ -10,7 +10,7 @@ import path from "node:path";
 
 const API = process.argv[2] || "http://localhost:8090";
 const CHROME = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const OUT = path.resolve("..", "deploy", "chrome-store", "screenshots");
+const OUT = path.resolve("..", "deploy", "chrome-store");
 fs.mkdirSync(OUT, { recursive: true });
 
 const stamp = Date.now();
@@ -67,11 +67,9 @@ async function seed() {
     body: { name: "Demo Storefront", connector: "generic", base_url: "https://demo.example.com" },
   });
 
-  const skus = [];
   for (let i = 0; i < catalogue.length; i++) {
     const [title, price, category, stock] = catalogue[i];
     const sku = `NUS-${1000 + i}`;
-    skus.push({ sku, title, price });
     await api("/products", {
       method: "POST",
       token,
@@ -93,48 +91,19 @@ async function seed() {
     });
   }
 
-  const store = await api("/stores", {
-    method: "POST",
-    token,
-    body: { name: "Nusantara Outlet", platform: "offline", currency: "IDR" },
-  });
-  for (const item of skus.slice(0, 5)) {
-    await api("/inventory", {
-      method: "POST",
-      token,
-      body: {
-        store_id: store.id,
-        sku: item.sku,
-        name: item.title,
-        on_hand: 20,
-        unit_cost: Math.round(item.price * 0.62),
-        reorder_point: 4,
-      },
-    });
-  }
-  await api("/orders", {
+  await api("/woocommerce/stores", {
     method: "POST",
     token,
     body: {
-      store_id: store.id,
-      order_no: `INV-${stamp}`,
-      status: "paid",
-      customer_name: "Rani Wijaya",
-      items: [{ sku: skus[0].sku, title: skus[0].title, qty: 2, unit_price: skus[0].price }],
+      name: "Nusantara WooCommerce",
+      base_url: "https://demo.example.com",
+      consumer_key: "ck_demo_store",
+      consumer_secret: "cs_demo_store",
+      default_status: "draft",
+      price_markup_pct: 15,
+      price_rounding: 1000,
     },
-  });
-  await api("/sales", {
-    method: "POST",
-    token,
-    body: {
-      store_id: store.id,
-      channel: "pos",
-      items: [
-        { sku: skus[1].sku, title: skus[1].title, qty: 1, unit_price: skus[1].price },
-        { sku: skus[2].sku, title: skus[2].title, qty: 3, unit_price: skus[2].price },
-      ],
-    },
-  });
+  }).catch(() => undefined);
   return { token };
 }
 
@@ -154,8 +123,9 @@ await page.waitForURL("**/overview", { timeout: 20000 });
 const shots = [
   ["/overview", "01-dashboard-overview.png"],
   ["/products", "02-product-catalogue.png"],
-  ["/orders", "03-orders.png"],
-  ["/billing", "04-billing.png"],
+  ["/woocommerce", "03-woocommerce-stores.png"],
+  ["/review", "04-review-queue.png"],
+  ["/billing", "05-billing.png"],
 ];
 for (const [route, file] of shots) {
   await page.goto(`${API}${route}`, { waitUntil: "networkidle" });

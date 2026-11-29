@@ -41,7 +41,7 @@ The repository was not empty when this audit began: it already contained a worki
 | **WooCommerce** | `backend/internal/woocommerce` (new) | Stores, encrypted credentials, publish/sync, mappings, queue jobs |
 | Dashboard | `web/src` | React 18 + Vite, Tillora-derived shell |
 | Extension | `extension/src` | MV3 popup, content script, service worker, options, adapters |
-| Migrations | `backend/internal/database/migrations` | 14 files, checksum-guarded |
+| Migrations | `backend/internal/database/migrations` | 15 files, checksum-guarded |
 | Docs | `docs/` | Extended in this pass with the KROMEKU set |
 
 ## 4. Execution paths verified
@@ -76,7 +76,7 @@ Removed from navigation, kept for data compatibility and direct URLs: `/orders`,
 
 - `go build ./...` — pass
 - `go vet ./...` — pass
-- `go test ./... -count=1` - 80 top-level tests across 9 packages, pass
+- `go test ./... -count=1` - 82 top-level tests across 9 packages, pass
 - `gosec ./...` — 0 issues (89 files, 22 123 lines)
 - `govulncheck ./...` — 0 vulnerabilities affecting called code
 - `npm run build` (web) — pass; `tsc --noEmit` — pass; lint 0 errors (2 fast-refresh warnings)
