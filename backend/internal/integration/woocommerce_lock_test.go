@@ -73,12 +73,13 @@ func TestWooCommerceLockAndUnpublish(t *testing.T) {
 		t.Fatal("expected publish to fail while the product/store lock is held")
 	}
 
-	res, err := suite.app.Woo.Unpublish(context.Background(), s.TenantID, storeID, productID)
-	if err != nil {
-		t.Fatalf("unpublish: %v", err)
+	status, _, raw = suite.do(t, http.MethodPost,
+		"/api/v1/woocommerce/stores/"+storeID+"/products/"+productID+"/unpublish", s.Token, nil, nil)
+	if status != 200 {
+		t.Fatalf("unpublish %d: %s", status, raw)
 	}
-	if res.Status != "unpublished" || lastStatus != "draft" {
-		t.Fatalf("unexpected unpublish result: %+v remote_status=%q", res, lastStatus)
+	if lastStatus != "draft" {
+		t.Fatalf("remote status = %q, want draft", lastStatus)
 	}
 	var mapStatus string
 	if err := suite.app.DB.QueryRow(`SELECT status FROM woocommerce_product_map WHERE store_id=? AND product_id=?`, storeID, productID).Scan(&mapStatus); err != nil {
