@@ -1,217 +1,380 @@
 import { Link, useNavigate } from "react-router-dom";
-import { AreaChart, BarList, Donut } from "../components/charts";
-import { Badge, Button, Card, DataTable, EmptyState, Kpi, ProgressBar, Skeleton } from "../components/ui";
-import { fmtCompact, fmtMoney, qualityTone, statusTone, timeAgo } from "../lib/format";
-import type { Job, Overview as OverviewData, Product, UsageSummary, WooStats } from "../lib/types";
+import { AreaChart, Sparkline } from "../components/charts";
+import { Badge, Button, Card, EmptyState, Icon, ProgressBar, Skeleton } from "../components/ui";
+import { fmtCompact, fmtNumber, statusTone, timeAgo } from "../lib/format";
+import type { Job, NotificationItem, Overview as OverviewData, UsageSummary, WooStats, WooStore } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { useAuth } from "../context/AuthContext";
-import { Icon } from "../components/ui";
+
+const JOB_LABELS: Record<string, string> = {
+  extract: "Scraping produk",
+  "woo.publish": "Publish ke WooCommerce",
+  "woo.sync": "Sinkronisasi WooCommerce",
+  "woo.diff": "Pemeriksaan diff toko",
+  "watch.refresh": "Pemeriksaan watchlist",
+  "analytics.rollup": "Rollup analitik",
+  "retention.purge": "Pembersihan retensi",
+};
+
+function jobLabel(type: string) {
+  if (JOB_LABELS[type]) return JOB_LABELS[type];
+  return type.replace(/[._]/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+}
 
 export function OverviewPage() {
-  const { tenant, entitlements } = useAuth();
+  const { user, tenant, entitlements } = useAuth();
   const navigate = useNavigate();
   const overview = useQuery<OverviewData>("/analytics/overview");
-  const products = useQuery<Product[]>("/products?per_page=5&sort=created_at&order=desc");
-  const jobs = useQuery<Job[]>("/extraction-jobs?per_page=5");
+  const jobs = useQuery<Job[]>("/extraction-jobs?per_page=6");
   const usage = useQuery<{ usage: UsageSummary; credit_history: unknown[] }>("/usage");
   const woo = useQuery<WooStats>("/woocommerce/stats");
+  const stores = useQuery<WooStore[]>("/woocommerce/stores");
+  const inbox = useQuery<{ notifications: NotificationItem[]; unread_count: number }>("/notifications?per_page=5");
   const review = useQuery<{ total: number }>("/products/review-queue?limit=1");
 
   const data = overview.data;
-  const daily = (data?.daily_added ?? []).map((d) => ({ label: d.date.slice(5), value: d.count }));
-  const creditUsed = usage.data?.usage.credits_used_period ?? 0;
-  const creditBalance = usage.data?.usage.credits_balance ?? 0;
-  const creditPercent = creditUsed + creditBalance > 0 ? Math.round((creditUsed / (creditUsed + creditBalance)) * 100) : 0;
+  const firstName = (user?.name ?? "there").split(" ")[0];
+
+  const counts = new Map((data?.daily_added ?? []).map((point) => [point.date, point.count]));
+  const today = new Date();
+  const daily = Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - (29 - index)));
+    const key = day.toISOString().slice(0, 10);
+    return { label: key.slice(5), value: counts.get(key) ?? 0 };
+  });
+  const hasDaily = daily.some((point) => point.value > 0);
+
+  const extracted = data?.extractions_30d ?? 0;
+  const succeeded = data?.extraction_succeeded_30d ?? 0;
+  const failed = data?.extraction_failed_30d ?? 0;
+  const successRate = extracted > 0 ? Math.round((succeeded / extracted) * 100) : 0;
+
+  const creditsUsed = usage.data?.usage.credits_used_period ?? 0;
+  const creditsLeft = usage.data?.usage.credits_balance ?? 0;
+  const creditTotal = creditsUsed + creditsLeft;
+  const creditPercent = creditTotal > 0 ? Math.round((creditsUsed / creditTotal) * 100) : 0;
+
+  const storeCount = woo.data?.stores ?? data?.stores ?? 0;
+  const published = woo.data?.published ?? 0;
+  const storeRows = (stores.data ?? []).slice(0, 4);
+
+  const notifications = inbox.data?.notifications ?? [];
+  const recentJobs = (jobs.data ?? []).slice(0, 4);
+  const feed = notifications.length
+    ? notifications.map((n) => ({
+        id: n.id,
+        title: n.title,
+        body: n.body || (n.kind === "watch" ? "Watchlist diperbarui" : "Notifikasi workspace"),
+        at: n.created_at,
+        kind: n.kind,
+        tone: n.level === "error" ? "danger" : n.kind === "watch" ? "warning" : "accent",
+      }))
+    : recentJobs.map((job) => ({
+        id: job.id,
+        title: jobLabel(job.type),
+        body: `${job.queue} · ${job.status}`,
+        at: job.created_at,
+        kind: job.type,
+        tone: job.status === "failed" || job.status === "dead" ? "danger" : job.status === "succeeded" ? "success" : "accent",
+      }));
 
   return (
     <>
-      <section className="ov-hero">
-        <div className="ov-hero-copy">
-          <span className="ov-eyebrow">Workspace overview</span>
-          <h1>Good to see you, {tenant?.name ?? "there"}.</h1>
-          <p>
-            Live operational snapshot from your catalog, extraction queue and WooCommerce publishing — every number
-            comes from your tenant-scoped rows.
-          </p>
-          <div className="ov-hero-meta">
-            <Badge tone={statusTone(entitlements?.status)} dot>
-              {entitlements?.plan_name ?? "—"} · {entitlements?.status ?? "loading"}
-            </Badge>
-            <span>
-              {data
-                ? `${fmtCompact(data.products)} products · ${fmtCompact(data.extractions_30d)} extractions in 30 days`
-                : "Loading workspace metrics…"}
+      <div className="dash-top">
+        <section className="dash-banner">
+          <div className="dash-banner-copy">
+            <span className="dash-welcome">
+              <Icon name="overview" size={13} /> Welcome back!
             </span>
+            <h1>Selamat Datang, {firstName}!</h1>
+            <p>Kelola scraping, katalog produk, dan publikasi ke WooCommerce dengan mudah dan efisien.</p>
+            <div className="dash-banner-actions">
+              <Button variant="primary" icon="play" onClick={() => navigate("/sources")}>
+                Mulai Scraping Sekarang
+              </Button>
+              <button type="button" className="dash-banner-link" onClick={() => navigate("/jobs")}>
+                Lihat antrean <Icon name="arrow" size={13} />
+              </button>
+            </div>
+            <div className="dash-banner-meta">
+              <Badge tone={statusTone(entitlements?.status)} dot>
+                {entitlements?.plan_name ?? "—"} · {entitlements?.status ?? "loading"}
+              </Badge>
+              <span>{tenant?.name ?? "Workspace"}</span>
+            </div>
           </div>
-          <div className="ov-hero-actions">
-            <Button icon="plus" onClick={() => navigate("/products?new=1")}>
-              Add product
-            </Button>
-            <Button variant="primary" icon="extension" onClick={() => navigate("/extension")}>
-              Connect extension
-            </Button>
+          <div className="dash-banner-art" aria-hidden="true">
+            <div className="dash-art-chip c1"><span className="dash-art-mark" style={{ background: "#fff1ee", color: "#ee4d2d" }}>S</span>Shopee</div>
+            <div className="dash-art-chip c2"><span className="dash-art-mark" style={{ background: "#eafaf0", color: "#03ac0e" }}>T</span>Tokopedia</div>
+            <div className="dash-art-chip c3"><span className="dash-art-mark" style={{ background: "#f4eefa", color: "#7f54b3" }}>Woo</span>WooCommerce</div>
+            <div className="dash-laptop">
+              <span className="dash-laptop-screen">
+                <span className="dash-laptop-logo">K</span>
+                <span className="dash-laptop-line l1" />
+                <span className="dash-laptop-line l2" />
+                <span className="dash-laptop-line l3" />
+              </span>
+              <span className="dash-laptop-base" />
+            </div>
           </div>
-        </div>
-        <div className="ov-hero-stats">
-          <div>
-            <span>Plan</span>
-            <strong>{entitlements?.plan_name ?? "—"}</strong>
-            <em>{entitlements?.status ?? "loading"}</em>
-          </div>
-          <div>
-            <span>Credits</span>
-            <strong>{usage.loading ? "—" : fmtCompact(usage.data?.usage.credits_balance ?? 0)}</strong>
-            <em>{creditUsed} used this period</em>
-          </div>
-          <div>
-            <span>Open jobs</span>
-            <strong>{overview.loading ? "—" : fmtCompact(data?.open_jobs ?? 0)}</strong>
-            <em>queued or running</em>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <div className="kpi-grid" style={{ marginBottom: 16 }}>
-        <Kpi label="Products" value={overview.loading ? <Skeleton width={70} height={24} /> : fmtCompact(data?.products)} icon="products" tone="accent" hint={data ? `${data.products_last_7d} added in the last 7 days · ${review.data?.total ?? 0} need review` : undefined} />
-        <Kpi label="Avg. data quality" value={overview.loading ? <Skeleton width={54} height={24} /> : `${data?.avg_quality ?? 0}`} icon="analytics" tone={qualityTone(data?.avg_quality ?? 0)} hint={data ? `${data.low_quality} products below 50` : undefined} />
-        <Kpi label="Extractions (30d)" value={overview.loading ? <Skeleton width={60} height={24} /> : fmtCompact(data?.extractions_30d)} icon="jobs" tone="info" hint={data ? `${data.extraction_succeeded_30d} completed · ${data.extraction_failed_30d} failed` : undefined} />
-        <Kpi label="Credits balance" value={usage.loading ? <Skeleton width={60} height={24} /> : fmtCompact(usage.data?.usage.credits_balance)} icon="billing" tone="success" hint={usage.data ? `${creditUsed} used this period` : undefined} />
-        <Kpi label="Open jobs" value={overview.loading ? <Skeleton width={40} height={24} /> : fmtCompact(data?.open_jobs)} icon="connectors" tone={data && data.open_jobs > 0 ? "warning" : "neutral"} hint="Queued or running extraction work" />
-        <Kpi label="Published" value={woo.loading ? <Skeleton width={60} height={24} /> : fmtCompact(woo.data?.published ?? 0)} icon="stores" tone="success" hint={woo.data ? `${woo.data.stores} stores · ${woo.data.failed} failed` : undefined} />
+        <div className="dash-kpis">
+          <article className="dash-kpi">
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon blue"><Icon name="products" size={15} /></span>
+              <span>Total Produk</span>
+            </div>
+            {overview.loading ? (
+              <Skeleton width={92} height={26} />
+            ) : (
+              <strong>{fmtNumber(data?.products ?? 0)}</strong>
+            )}
+            <div className="dash-kpi-foot">
+              <em className="up">+{fmtCompact(data?.products_last_7d ?? 0)} 7 hari</em>
+              <Sparkline values={daily.map((point) => point.value)} color="#2563eb" width={72} height={26} />
+            </div>
+          </article>
+
+          <article className="dash-kpi">
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon green"><Icon name="check" size={15} /></span>
+              <span>Job Berhasil</span>
+            </div>
+            {overview.loading ? <Skeleton width={70} height={26} /> : <strong>{successRate}%</strong>}
+            <div className="dash-kpi-foot">
+              <em className="up">{fmtCompact(succeeded)} ekstraksi</em>
+              <span className="dash-kpi-note">{fmtCompact(failed)} gagal</span>
+            </div>
+          </article>
+
+          <article className="dash-kpi">
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon purple"><Icon name="stores" size={15} /></span>
+              <span>Toko WooCommerce</span>
+            </div>
+            {woo.loading ? <Skeleton width={40} height={26} /> : <strong>{storeCount}</strong>}
+            <div className="dash-kpi-foot">
+              <em className="up">{fmtCompact(published)} terbit</em>
+              <span className="dash-kpi-note">{fmtCompact(woo.data?.pending ?? 0)} antre</span>
+            </div>
+          </article>
+
+          <article className="dash-kpi">
+            <div className="dash-kpi-head">
+              <span className="dash-kpi-icon orange"><Icon name="billing" size={15} /></span>
+              <span>Penggunaan Kredit</span>
+            </div>
+            {usage.loading ? (
+              <Skeleton width={64} height={26} />
+            ) : (
+              <div className="dash-kpi-split">
+                <strong>{creditPercent}%</strong>
+                <span
+                  className="dash-ring-sm"
+                  style={{ background: `conic-gradient(#f97316 ${creditPercent * 3.6}deg, #eef1f8 0deg)` }}
+                />
+              </div>
+            )}
+            <div className="dash-kpi-foot">
+              <em>Sisa {fmtCompact(creditsLeft)}</em>
+              <span className="dash-kpi-note">dari {fmtCompact(creditTotal)}</span>
+            </div>
+          </article>
+        </div>
       </div>
 
-      <div className="grid grid-side" style={{ marginBottom: 16 }}>
+      <div className="dash-mid">
         <Card
-          title="Catalog growth"
-          subtitle="Products added per day over the last 30 days"
-          actions={usage.data && <span className="muted small">{Math.round(creditPercent)}% credits used</span>}
+          className="dash-card dash-chart-card"
+          title={<span className="dash-card-title"><span className="dash-card-icon blue"><Icon name="analytics" size={15} /></span>Statistik 30 Hari Terakhir</span>}
+          actions={<span className="dash-range">30 Hari</span>}
         >
           {overview.loading ? (
-            <Skeleton height={200} />
-          ) : daily.some((point) => point.value > 0) ? (
-            <AreaChart data={daily} height={210} />
+            <Skeleton height={210} />
+          ) : hasDaily ? (
+            <>
+              <div className="dash-legend"><span className="produk">Produk baru / hari</span></div>
+              <AreaChart data={daily} height={210} color="#2563eb" />
+              <div className="dash-chart-foot">
+                <span><strong>{fmtCompact(data?.products_last_7d ?? 0)}</strong> produk baru minggu ini</span>
+                <span><strong>{fmtCompact(extracted)}</strong> ekstraksi 30 hari</span>
+                <span><strong>{fmtCompact(data?.avg_quality ?? 0)}</strong> rata-rata kualitas</span>
+              </div>
+            </>
           ) : (
             <div className="chart-empty">
               <span><Icon name="analytics" size={20} /></span>
-              <strong>No catalog activity yet</strong>
-              <p>Add a source or extract your first product to see growth here.</p>
-              <Button size="sm" onClick={() => navigate("/sources")}>Add a source</Button>
-            </div>
-          )}
-          {usage.data && (
-            <div style={{ marginTop: 14 }}>
-              <div className="row-between small muted" style={{ marginBottom: 5 }}>
-                <span>Credits used this period</span>
-                <span>
-                  {fmtCompact(creditUsed)} used · {fmtCompact(creditBalance)} remaining
-                </span>
-              </div>
-              <ProgressBar value={creditPercent} tone={creditPercent > 85 ? "danger" : creditPercent > 65 ? "warning" : "accent"} />
+              <strong>Belum ada aktivitas katalog</strong>
+              <p>Tambahkan source atau ekstrak produk pertama untuk melihat pertumbuhan di sini.</p>
+              <Button size="sm" onClick={() => navigate("/sources")}>Tambah source</Button>
             </div>
           )}
         </Card>
 
-        <Card title="Source mix" subtitle="Where your catalog comes from">
-          {overview.loading ? (
-            <Skeleton height={160} />
-          ) : (data?.by_source?.length ?? 0) > 0 ? (
-            <Donut
-              segments={data!.by_source.slice(0, 6).map((b) => ({ label: b.label, value: b.count }))}
-              center={fmtCompact(data!.products)}
-              caption="products"
+        <Card
+          className="dash-card"
+          title={<span className="dash-card-title"><span className="dash-card-icon teal"><Icon name="refresh" size={15} /></span>Progress Scraping</span>}
+          actions={<Link className="dash-link" to="/jobs">Lihat Detail</Link>}
+        >
+          <div className="dash-progress">
+            <span
+              className="dash-ring"
+              style={{ background: `conic-gradient(#0d9488 ${successRate * 3.6}deg, #e8eef7 0deg)` }}
+            >
+              <span><strong>{successRate}%</strong><small>selesai</small></span>
+            </span>
+            <div className="dash-progress-copy">
+              <span className="dash-progress-label">Ekstraksi Produk</span>
+              <strong>{fmtNumber(succeeded)} / {fmtNumber(extracted)}</strong>
+              <ProgressBar value={successRate} tone="accent" />
+              <div className="dash-progress-meta">
+                <span><i className="dot green" /> {fmtCompact(succeeded)} berhasil</span>
+                <span><i className="dot red" /> {fmtCompact(failed)} gagal</span>
+              </div>
+              <span className="dash-progress-note">{fmtCompact(data?.open_jobs ?? 0)} job menunggu di antrean</span>
+            </div>
+          </div>
+        </Card>
+
+        <Card
+          className="dash-card"
+          title={<span className="dash-card-title"><span className="dash-card-icon purple"><Icon name="stores" size={15} /></span>WooCommerce Stores</span>}
+          actions={<Link className="dash-link" to="/woocommerce?tab=stores">Lihat Semua</Link>}
+        >
+          {stores.loading ? (
+            <Skeleton height={150} />
+          ) : storeRows.length === 0 ? (
+            <EmptyState
+              icon="stores"
+              title="Belum ada toko"
+              description="Hubungkan toko WooCommerce untuk mulai mempublikasikan produk."
+              action={<Button size="sm" variant="primary" onClick={() => navigate("/woocommerce?tab=stores")}>Hubungkan toko</Button>}
             />
           ) : (
-            <EmptyState icon="sources" title="No sources yet" description="Add a source to attribute extracted products." action={<Button size="sm" onClick={() => navigate("/sources")}>Add source</Button>} />
+            <div className="dash-stores">
+              {storeRows.map((store) => (
+                <button
+                  key={store.id}
+                  type="button"
+                  className="dash-store"
+                  onClick={() => navigate("/woocommerce?tab=stores")}
+                >
+                  <span className="dash-store-mark">Woo</span>
+                  <span className="dash-store-text">
+                    <strong>{store.name}</strong>
+                    <span>{store.base_url.replace(/^https?:\/\//, "")}</span>
+                  </span>
+                  <Badge tone={statusTone(store.status)}>{store.status}</Badge>
+                </button>
+              ))}
+            </div>
           )}
         </Card>
       </div>
 
-      <div className="grid grid-2" style={{ marginBottom: 16 }}>
+      <div className="dash-bottom">
         <Card
-          title="Recent products"
-          subtitle="Newest entries in the universal catalog"
-          actions={<Link className="btn btn-ghost btn-sm" to="/products">View all</Link>}
-          padded={false}
+          className="dash-card"
+          title={<span className="dash-card-title"><span className="dash-card-icon blue"><Icon name="jobs" size={15} /></span>Aktivitas Terbaru</span>}
+          actions={<Link className="dash-link" to="/history">Lihat Semua</Link>}
         >
-          <DataTable
-            rows={products.data ?? []}
-            loading={products.loading}
-            error={products.error?.message}
-            rowKey={(p) => p.id}
-            onRowClick={(p) => navigate(`/products/${p.id}`)}
-            columns={[
-              {
-                key: "title",
-                header: "Product",
-                render: (p: Product) => (
-                  <div className="product-cell">
-                    {p.cover_image ? <img className="thumb" src={p.cover_image} alt="" loading="lazy" /> : <span className="thumb-placeholder"><Icon name="products" size={16} /></span>}
-                    <div className="cell-main">
-                      <strong>{p.title}</strong>
-                      <span>{p.brand || p.connector} · {p.source_name || "direct"}</span>
-                    </div>
-                  </div>
-                ),
-              },
-              { key: "price", header: "Price", align: "right", className: "num", render: (p) => fmtMoney(p.price, p.currency) },
-              { key: "quality", header: "Quality", align: "center", render: (p) => <Badge tone={qualityTone(p.quality_score)}>{p.quality_score}</Badge> },
-              { key: "added", header: "Added", align: "right", render: (p) => <span className="muted small">{timeAgo(p.created_at)}</span> },
-            ]}
-            empty={<EmptyState icon="products" title="Your catalog is empty" description="Ingest a product from the extension or add one manually." action={<Button size="sm" variant="primary" onClick={() => navigate("/products?new=1")}>Add product</Button>} />}
-          />
-        </Card>
-
-        <Card
-          title="Extraction queue"
-          subtitle="Latest background jobs"
-          actions={<Link className="btn btn-ghost btn-sm" to="/jobs">Open queue</Link>}
-          padded={false}
-        >
-          <div style={{ padding: "6px 0" }}>
-            {(jobs.data ?? []).length === 0 && !jobs.loading && (
-              <EmptyState icon="jobs" title="No jobs yet" description="Queued URLs and sync work appear here with retry status." />
-            )}
-            {(jobs.data ?? []).map((job) => (
-              <div key={job.id} className="row-between" style={{ padding: "10px 18px", borderBottom: "1px solid #eef1f7" }}>
-                <div className="cell-main">
-                  <strong className="mono">{job.type}</strong>
-                  <span>{timeAgo(job.created_at)} · attempt {job.attempts}/{job.max_attempts}</span>
+          {(inbox.loading && jobs.loading) ? (
+            <Skeleton height={180} />
+          ) : feed.length === 0 ? (
+            <EmptyState icon="jobs" title="Belum ada aktivitas" description="Hasil scraping dan sinkronisasi akan muncul di sini." />
+          ) : (
+            <div className="dash-feed">
+              {feed.map((item) => (
+                <div key={item.id} className="dash-feed-row">
+                  <span className={`dash-feed-icon ${item.tone}`}><Icon name={item.kind === "watch" ? "bell" : "check"} size={12} /></span>
+                  <span className="dash-feed-text">
+                    <strong>{item.title}</strong>
+                    <span>{item.body}</span>
+                  </span>
+                  <span className="dash-feed-time">{timeAgo(item.at)}</span>
                 </div>
-                <Badge tone={statusTone(job.status)} dot>{job.status}</Badge>
-              </div>
-            ))}
-            {jobs.loading && <div style={{ padding: 18 }}><Skeleton height={60} /></div>}
-          </div>
+              ))}
+            </div>
+          )}
         </Card>
+
+        <Card
+          className="dash-card dash-queue-card"
+          padded={false}
+          title={
+            <span className="dash-card-title">
+              <span className="dash-card-icon indigo"><Icon name="analytics" size={15} /></span>Job Queue
+              {(jobs.data ?? []).some((job) => job.status === "queued") && (
+                <Badge tone="warning">{(jobs.data ?? []).filter((job) => job.status === "queued").length} pending</Badge>
+              )}
+            </span>
+          }
+          actions={<Link className="dash-link" to="/jobs">Lihat Semua</Link>}
+        >
+          {(jobs.data ?? []).length === 0 && !jobs.loading ? (
+            <div className="dash-queue-empty">
+              <EmptyState icon="jobs" title="Antrean kosong" description="Job scraping dan publish akan tampil di sini." action={<Button size="sm" onClick={() => navigate("/sources")}>Mulai scraping</Button>} />
+            </div>
+          ) : (
+            <table className="dash-table">
+              <thead>
+                <tr>
+                  <th>Tipe</th>
+                  <th>Antrean</th>
+                  <th>Status</th>
+                  <th>Percobaan</th>
+                  <th>Dibuat</th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.loading && (
+                  <tr><td colSpan={5}><Skeleton height={40} /></td></tr>
+                )}
+                {(jobs.data ?? []).slice(0, 5).map((job) => (
+                  <tr key={job.id} onClick={() => navigate("/jobs")}>
+                    <td><span className="dash-job-type"><Icon name="jobs" size={12} /> {jobLabel(job.type)}</span></td>
+                    <td className="muted">{job.queue}</td>
+                    <td><Badge tone={statusTone(job.status)}>{job.status}</Badge></td>
+                    <td className="num">{job.attempts}/{job.max_attempts}</td>
+                    <td className="muted">{timeAgo(job.created_at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
+
+        <section className="dash-upgrade">
+          <span className="dash-upgrade-glow" aria-hidden="true" />
+          <span className="dash-upgrade-eyebrow">Tingkatkan Bisnis Anda</span>
+          <h2>Paket {entitlements?.plan_name ?? "Free"}</h2>
+          <p>
+            {review.data?.total
+              ? `${review.data.total} produk menunggu review sebelum bisa dipublikasikan.`
+              : "Kelola kredit, batas produk dan akses tim dari satu halaman langganan."}
+          </p>
+          <div className="dash-upgrade-stats">
+            <div><span>Kredit tersisa</span><strong>{fmtCompact(creditsLeft)}</strong></div>
+            <div><span>Produk</span><strong>{fmtCompact(usage.data?.usage.products.used ?? data?.products ?? 0)}</strong></div>
+          </div>
+          <Button variant="primary" onClick={() => navigate("/billing")}>Kelola Langganan</Button>
+          <ul>
+            <li><Icon name="check" size={12} /> Multi-store publishing</li>
+            <li><Icon name="check" size={12} /> Riwayat harga &amp; stok</li>
+            <li><Icon name="check" size={12} /> Priority queue</li>
+          </ul>
+        </section>
       </div>
 
-      <div className="grid grid-3">
-        <Card title="Quick actions">
-          <div className="stack-sm">
-            <Button icon="sources" onClick={() => navigate("/sources")}>Configure a source</Button>
-            <Button icon="imports" onClick={() => navigate("/imports")}>Import a product file</Button>
-            <Button icon="api" onClick={() => navigate("/api-keys")}>Create an API key</Button>
-            <Button icon="users" onClick={() => navigate("/users")}>Invite a teammate</Button>
-          </div>
-        </Card>
-        <Card title="Connector coverage">
-          {overview.loading ? <Skeleton height={120} /> : <BarList items={(data?.by_connector ?? []).map((b) => ({ label: b.label, value: b.count }))} />}
-          <div style={{ marginTop: 12 }}>
-            <Link className="btn btn-ghost btn-sm" to="/connectors">Browse connectors</Link>
-          </div>
-        </Card>
-        <Card title="WooCommerce publishing">
-          <div className="kv-list">
-            <div className="kv"><span>Connected stores</span><strong>{woo.data?.stores ?? "—"}</strong></div>
-            <div className="kv"><span>Published products</span><strong>{fmtCompact(woo.data?.published ?? 0)}</strong></div>
-            <div className="kv"><span>Failed publishes</span><strong><Badge tone={(woo.data?.failed ?? 0) > 0 ? "danger" : "success"}>{woo.data?.failed ?? 0}</Badge></strong></div>
-            <div className="kv"><span>Pending jobs</span><strong>{woo.data?.pending ?? 0}</strong></div>
-          </div>
-          <div style={{ marginTop: 12 }}>
-            <Link className="btn btn-ghost btn-sm" to="/woocommerce">Open WooCommerce</Link>
-          </div>
-        </Card>
-      </div>
+      <section className="dash-security">
+        <span className="dash-security-icon"><Icon name="platform" size={20} /></span>
+        <div>
+          <strong>Keamanan Data Terjamin</strong>
+          <p>Data Anda dienkripsi dan terisolasi per workspace dengan akses berbasis peran.</p>
+        </div>
+        <Link className="btn btn-ghost btn-sm" to="/settings">Buka pengaturan <Icon name="arrow" size={13} /></Link>
+      </section>
     </>
   );
 }

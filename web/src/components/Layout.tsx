@@ -30,6 +30,37 @@ interface MenuGroup {
 
 const MENU: MenuGroup[] = [
   {
+    key: "sources",
+    label: "Sources",
+    icon: "sources",
+    columns: [
+      {
+        title: "Product sources",
+        items: [
+          { to: "/sources", label: "Sources", icon: "sources", hint: "Marketplace and web stores" },
+          { to: "/connectors", label: "Marketplace connectors", icon: "connectors", hint: "Supported platforms" },
+          { to: "/sources?tab=extractors", label: "Website extractors", icon: "api", hint: "Custom selectors per domain" },
+          { to: "/imports", label: "Import files", icon: "imports", hint: "CSV and JSON" },
+        ],
+      },
+      {
+        title: "Scraping",
+        items: [
+          { to: "/jobs", label: "Scraping jobs", icon: "jobs", hint: "Queue, retries and worker pool" },
+          { to: "/history", label: "Import history", icon: "history", hint: "Past extraction runs" },
+          { to: "/extension", label: "Browser extension", icon: "extension", hint: "Device tokens and install" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/sources",
+      title: "Collect from public pages",
+      text: "Register a marketplace or point the extension at a product page. No login, paywall or CAPTCHA bypass.",
+      cta: "Open sources",
+      icon: "sources",
+    },
+  },
+  {
     key: "catalog",
     label: "Catalog",
     icon: "products",
@@ -37,18 +68,17 @@ const MENU: MenuGroup[] = [
       {
         title: "Catalog",
         items: [
-          { to: "/products", label: "Products", icon: "products", hint: "Normalized catalog" },
+          { to: "/products", label: "All products", icon: "products", hint: "Normalized catalog" },
           { to: "/review", label: "Review queue", icon: "alert", hint: "Fix before publish" },
-          { to: "/watchlist", label: "Watchlist", icon: "history", hint: "Scheduled price/stock checks" },
-          { to: "/sources", label: "Sources", icon: "sources", hint: "Stores and selectors" },
-          { to: "/connectors", label: "Connectors", icon: "connectors", hint: "Supported platforms" },
+          { to: "/watchlist", label: "Watchlist", icon: "history", hint: "Price and stock monitoring" },
+          { to: "/exports", label: "Exports", icon: "exports", hint: "Downloadable data" },
         ],
       },
       {
-        title: "Extraction",
+        title: "Insights",
         items: [
-          { to: "/jobs", label: "Extraction jobs", icon: "jobs", hint: "Queue and retries" },
-          { to: "/history", label: "History", icon: "history", hint: "Past sessions" },
+          { to: "/analytics", label: "Analytics", icon: "analytics", hint: "Catalog and price trends" },
+          { to: "/jobs", label: "Recent activity", icon: "refresh", hint: "Latest pipeline events" },
         ],
       },
     ],
@@ -69,14 +99,16 @@ const MENU: MenuGroup[] = [
         title: "Publishing",
         items: [
           { to: "/woocommerce?tab=publish", label: "Publish products", icon: "exports", hint: "One or many stores" },
-          { to: "/woocommerce?tab=activity", label: "Sync activity", icon: "jobs", hint: "Results and retries" },
+          { to: "/woocommerce?tab=mappings", label: "Category mapping", icon: "connectors", hint: "Source to WooCommerce" },
+          { to: "/woocommerce?tab=activity", label: "Synchronization", icon: "jobs", hint: "Results, retries and failures" },
         ],
       },
       {
         title: "Stores",
         items: [
           { to: "/woocommerce?tab=stores", label: "Connected stores", icon: "stores", hint: "REST API credentials" },
-          { to: "/woocommerce?tab=mappings", label: "Category mapping", icon: "connectors", hint: "Source to WooCommerce" },
+          { to: "/woocommerce?tab=stores", label: "Auto-sync rules", icon: "refresh", hint: "Price and stock updates" },
+          { to: "/stores", label: "Store directory", icon: "platform", hint: "All sales channels" },
         ],
       },
     ],
@@ -89,59 +121,90 @@ const MENU: MenuGroup[] = [
     },
   },
   {
-    key: "data",
-    label: "Data",
-    icon: "analytics",
+    key: "automation",
+    label: "Automation",
+    icon: "jobs",
     columns: [
       {
-        title: "Pipeline",
+        title: "Scheduling",
         items: [
-          { to: "/imports", label: "Imports", icon: "imports", hint: "CSV and JSON" },
-          { to: "/exports", label: "Exports", icon: "exports", hint: "Downloadable data" },
+          { to: "/jobs", label: "Scheduled scraping", icon: "jobs", hint: "Cron and intervals" },
+          { to: "/watchlist", label: "Price monitoring", icon: "history", hint: "Watchlist alerts" },
+          { to: "/woocommerce?tab=stores", label: "Auto publishing", icon: "refresh", hint: "Changed-only sync" },
         ],
       },
       {
-        title: "Insights",
+        title: "Rules",
         items: [
-          { to: "/analytics", label: "Analytics", icon: "analytics", hint: "Catalog and prices" },
+          { to: "/woocommerce?tab=stores", label: "Sync rules", icon: "settings", hint: "Per-store behaviour" },
+          { to: "/jobs", label: "Queue health", icon: "analytics", hint: "Retries and dead letters" },
         ],
       },
     ],
     feature: {
-      to: "/analytics",
-      title: "See what is working",
-      text: "Aggregates come from real rows in your workspace, not from client-side counters.",
-      cta: "Open analytics",
-      icon: "analytics",
+      to: "/watchlist",
+      title: "Keep prices current",
+      text: "Watch a product, choose an interval and Kromeku re-queues it on schedule. Alerts land in the inbox.",
+      cta: "Open watchlist",
+      icon: "history",
     },
   },
   {
-    key: "settings",
-    label: "Workspace",
+    key: "management",
+    label: "Management",
     icon: "settings",
+    columns: [
+      {
+        title: "Account",
+        items: [
+          { to: "/billing", label: "Subscription", icon: "billing", hint: "Plan and renewal" },
+          { to: "/billing", label: "Usage & credits", icon: "analytics", hint: "Metered limits" },
+          { to: "/users", label: "Team members", icon: "users", hint: "Roles and invites" },
+        ],
+      },
+      {
+        title: "Access",
+        items: [
+          { to: "/api-keys", label: "API keys", icon: "api", hint: "Scoped credentials" },
+          { to: "/integrations", label: "Integrations", icon: "integrations", hint: "Webhooks and hooks" },
+          { to: "/settings", label: "Settings", icon: "settings", hint: "Organization profile" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/billing",
+      title: "Know what you are using",
+      text: "Credits, product limits and storage are metered per workspace and shown on every invoice.",
+      cta: "Open billing",
+      icon: "billing",
+    },
+  },
+  {
+    key: "admin",
+    label: "Admin",
+    icon: "platform",
     columns: [
       {
         title: "Platform",
         items: [
-          { to: "/api-keys", label: "API keys", icon: "api", hint: "Scoped credentials" },
-          { to: "/billing", label: "Subscription", icon: "billing", hint: "Plan and usage" },
+          { to: "/platform", label: "Tenants", icon: "users", hint: "Workspaces and plans" },
+          { to: "/platform?tab=billing", label: "Payments", icon: "billing", hint: "Invoices and revenue" },
         ],
       },
       {
-        title: "Admin",
+        title: "Operations",
         items: [
-          { to: "/users", label: "Users", icon: "users", hint: "Roles and invites" },
-          { to: "/extension", label: "Chrome extension", icon: "extension", hint: "Devices and install" },
-          { to: "/settings", label: "Settings", icon: "settings", hint: "Organization" },
+          { to: "/platform?tab=system", label: "System health", icon: "platform", hint: "Database and queue" },
+          { to: "/platform", label: "Usage analytics", icon: "analytics", hint: "Platform-wide totals" },
         ],
       },
     ],
     feature: {
-      to: "/extension",
-      title: "Connect the extension",
-      text: "Install the MV3 client and issue a scoped, revocable device token per browser.",
-      cta: "Open extension",
-      icon: "extension",
+      to: "/platform",
+      title: "Platform console",
+      text: "Suspend a tenant, change a plan or inspect queue health. Visible to platform administrators only.",
+      cta: "Open console",
+      icon: "platform",
     },
   },
 ];
@@ -259,9 +322,10 @@ export function Layout() {
   const canCreate = !!user && user.role !== "viewer";
   const groupActive = (group: MenuGroup) =>
     group.columns.some((column) =>
-      column.items.some(
-        (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
-      ),
+      column.items.some((item) => {
+        const path = item.to.split("?")[0];
+        return location.pathname === path || location.pathname.startsWith(`${path}/`);
+      }),
     );
 
   const closeMenus = () => {
@@ -339,7 +403,6 @@ export function Layout() {
                     </div>
                     {[
                       { to: "/products", icon: "products", label: "Product" },
-                      { to: "/orders", icon: "orders", label: "Order" },
                       { to: "/sources", icon: "sources", label: "Source" },
                       { to: "/imports", icon: "imports", label: "Import file" },
                     ].map((item) => (
@@ -466,11 +529,11 @@ export function Layout() {
                   onClick={closeMenus}
                 >
                   <Icon name="overview" size={15} />
-                  <span>Overview</span>
+                  <span>Dashboard</span>
                 </NavLink>
               </li>
 
-              {MENU.map((group) => {
+              {MENU.filter((group) => group.key !== "admin" || isPlatformAdmin).map((group) => {
                 const expanded = openMenu === group.key;
                 return (
                   <li
@@ -510,7 +573,7 @@ export function Layout() {
                           <div className="mega-col" key={column.title}>
                             <div className="mega-title">{column.title}</div>
                             {column.items.map((item) => (
-                              <Link className="mega-link" key={item.to} to={item.to} onClick={closeMenus}>
+                              <Link className="mega-link" key={`${item.to}-${item.label}`} to={item.to} onClick={closeMenus}>
                                 <span className="mega-icon">
                                   <Icon name={item.icon} size={15} />
                                 </span>
@@ -535,19 +598,6 @@ export function Layout() {
                   </li>
                 );
               })}
-
-              {isPlatformAdmin && (
-                <li className="nav-item">
-                  <NavLink
-                    to="/platform"
-                    className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
-                    onClick={closeMenus}
-                  >
-                    <Icon name="platform" size={15} />
-                    <span>Platform</span>
-                  </NavLink>
-                </li>
-              )}
             </ul>
           </div>
         </nav>

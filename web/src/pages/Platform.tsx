@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { fmtDate, fmtDateTime, fmtMoney, fmtNumber, statusTone } from "../lib/format";
 import type { PlatformStats, PlatformTenant } from "../lib/types";
 import { buildQuery, useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, Field, Kpi, Modal, PageHeader, Tabs } from "../components/ui";
 import { useToast } from "../context/ToastContext";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 interface PlatformInvoice {
@@ -38,7 +39,16 @@ interface PlatformPayment {
 export function PlatformPage() {
   const { isPlatformAdmin } = useAuth();
   const { push } = useToast();
-  const [tab, setTab] = useState<"tenants" | "billing" | "system">("tenants");
+  const [params] = useSearchParams();
+  const requestedTab = params.get("tab");
+  const [tab, setTab] = useState<"tenants" | "billing" | "system">(
+    requestedTab === "billing" || requestedTab === "system" ? requestedTab : "tenants",
+  );
+  useEffect(() => {
+    if (requestedTab === "billing" || requestedTab === "system" || requestedTab === "tenants") {
+      setTab(requestedTab);
+    }
+  }, [requestedTab]);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const stats = useQuery<PlatformStats>("/platform/stats");

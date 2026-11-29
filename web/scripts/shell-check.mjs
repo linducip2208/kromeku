@@ -1,5 +1,7 @@
 import { chromium } from "playwright-core";
-const BASE = "http://localhost:8090";
+const BASE = process.argv[2] || process.env.BASE_URL || "http://localhost:8090";
+const EMAIL = process.env.CHECK_EMAIL || "";
+const PASSWORD = process.env.CHECK_PASSWORD || "";
 const b = await chromium.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: true });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
 const p = await ctx.newPage();
@@ -7,10 +9,15 @@ const errs = [];
 p.on("pageerror", (e) => errs.push(e.message));
 await p.goto(`${BASE}/`, { waitUntil: "networkidle" });
 const landing = await p.locator("body").innerText();
-if (!landing.includes("Scrape product pages")) throw new Error("landing page missing");
+if (!landing.includes("Scrape Produk dari")) throw new Error("landing page missing");
 await p.screenshot({ path: "shell2-landing.png" });
 await p.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-await p.getByRole("button", { name: "Use these credentials" }).click();
+if (EMAIL && PASSWORD) {
+  await p.fill('input[type="email"]', EMAIL);
+  await p.fill('input[type="password"]', PASSWORD);
+} else {
+  await p.getByRole("button", { name: "Use these credentials" }).click();
+}
 await p.locator('button[type="submit"]').click();
 await p.waitForURL("**/overview", { timeout: 15000 });
 await p.waitForTimeout(900);

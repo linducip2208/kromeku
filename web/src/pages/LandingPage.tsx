@@ -1,376 +1,396 @@
+import { useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { Icon } from "../components/ui";
 import { LogoMark } from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 import "../landing.css";
 
-const SOURCES = [
-  "Shopee",
-  "Tokopedia",
-  "Shopify",
-  "WooCommerce",
-  "WordPress",
-  "Generic product pages",
-  "Custom selectors",
-];
-
-const FLOW = [
+const FEATURES = [
   {
-    n: "01",
-    title: "Connect a source",
-    actor: "Operator",
-    text: "Register a marketplace, a storefront or custom CSS selectors — or simply open a product page with the extension.",
-    tags: ["7 adapters", "custom rules"],
-  },
-  {
-    n: "02",
-    title: "Capture product data",
-    actor: "Extension + API",
-    text: "Read rendered DOM, JSON-LD, Open Graph, microdata and embedded product JSON from public pages.",
-    tags: ["detail + listing", "batch + multi-select"],
-  },
-  {
-    n: "03",
-    title: "Normalize & dedupe",
-    actor: "Kromeku",
-    text: "Canonical URL, money and currency parsing, SKU and variant cleanup. Duplicates are caught by URL, external ID or SKU.",
-    tags: ["quality score", "change history"],
-  },
-  {
-    n: "04",
-    title: "Review & map",
-    actor: "Operator",
-    text: "Edit price, stock, images and description, then map each source category to a WooCommerce category per store.",
-    tags: ["bulk edit", "per-store mapping"],
-  },
-  {
-    n: "05",
-    title: "Publish",
-    actor: "Queue + wc/v3",
-    text: "One job per product and store creates a simple product through the official REST API, as draft, pending or published.",
-    tags: ["draft / publish", "create once"],
-  },
-  {
-    n: "06",
-    title: "Sync & retry",
-    actor: "Kromeku",
-    text: "Remote product IDs are stored per store. Later runs update in place; failures keep the API message and can be retried.",
-    tags: ["update in place", "retry with backoff"],
-  },
-];
-
-const FEATURE_GROUPS = [
-  {
-    key: "extract",
     icon: "extension",
-    title: "Extraction",
-    lead: "Get public product data out of the page without brittle copy-paste.",
-    items: [
-      {
-        title: "Chrome MV3 extension",
-        text: "Detects product and listing pages, multi-selects items, auto-scrolls with a limit, and keeps its queue across service-worker restarts.",
-      },
-      {
-        title: "7 bundled adapters + custom rules",
-        text: "Shopee, Tokopedia, Shopify, WooCommerce, WordPress, generic pages, and tenant-defined CSS selectors.",
-      },
-      {
-        title: "Multiple extraction methods",
-        text: "JSON-LD, Open Graph, microdata, embedded product state and DOM heuristics, with a quality score on every result.",
-      },
-    ],
+    title: "Universal Scraper",
+    text: "Ambil produk dari marketplace dan website manapun yang halamannya publik.",
   },
   {
-    key: "catalog",
     icon: "products",
-    title: "Catalog",
-    lead: "One schema, so the same product can go to several stores later.",
-    items: [
-      {
-        title: "Normalized product schema",
-        text: "Title, description, price, currency, discount, stock, SKU, variants, attributes, images, seller and shipping fields.",
-      },
-      {
-        title: "Duplicate control",
-        text: "URL hash, source external ID and SKU checks, scoped per tenant. The same source product can still exist in another tenant.",
-      },
-      {
-        title: "Editable catalog",
-        text: "Search, filter, bulk edit, archive and history. Missing fields stay empty — the platform never invents product data.",
-      },
-    ],
+    title: "Product Catalog",
+    text: "Kelola ribuan produk dengan normalisasi, dedupe dan quality score.",
   },
   {
-    key: "woocommerce",
     icon: "stores",
-    title: "WooCommerce",
-    lead: "Publishing is verified against the store, not assumed from a green button.",
-    items: [
-      {
-        title: "Multiple stores per tenant",
-        text: "Each store has its own encrypted REST credentials, default status and sync toggles for price, stock, description and images.",
-      },
-      {
-        title: "Verified create and update",
-        text: "First publish creates the product; later publishes update it in place. A mapping is written only after WooCommerce returns a product ID.",
-      },
-      {
-        title: "Category mapping and sync",
-        text: "Map source categories per store, sync mapped products only, and keep every failed publish with its provider error for retry.",
-      },
-    ],
+    title: "WooCommerce Integration",
+    text: "Sinkronisasi otomatis ke banyak toko WooCommerce melalui REST API resmi.",
   },
   {
-    key: "operations",
+    icon: "platform",
+    title: "SaaS Multi-Tenant",
+    text: "Kelola beberapa brand atau klien dengan data yang terisolasi aman.",
+  },
+  {
+    icon: "refresh",
+    title: "Auto Sync & Scheduler",
+    text: "Jadwalkan scraping dan sinkronisasi harga/stok sesuai kebutuhan.",
+  },
+  {
+    icon: "analytics",
+    title: "Analitik Lengkap",
+    text: "Pantau performa katalog, publikasi dan penggunaan kredit.",
+  },
+  {
     icon: "jobs",
-    title: "Operations",
-    lead: "The boring parts that decide whether a catalog operation survives a bad day.",
-    items: [
-      {
-        title: "Durable queue",
-        text: "MySQL-backed jobs with bounded workers, backoff, dead letters, cancellation and recovery after a restart.",
-      },
-      {
-        title: "Tenant isolation and secrets",
-        text: "Every query is scoped to the authenticated tenant. Store credentials and tokens are encrypted at rest.",
-      },
-      {
-        title: "Plans, quotas and API access",
-        text: "Server-enforced product, job, source, seat and store limits, scoped API keys and an audit trail.",
-      },
-    ],
+    title: "Performa Tinggi",
+    text: "Queue durable, retry dan worker pool untuk katalog besar.",
+  },
+  {
+    icon: "users",
+    title: "Dukungan & Audit",
+    text: "Audit trail, role akses dan bantuan onboarding untuk tim Anda.",
   },
 ];
 
-const SECURITY = [
-  { icon: "platform", title: "Tenant isolation", text: "Every query is scoped to the tenant from the authenticated principal." },
-  { icon: "users", title: "Roles and scopes", text: "Owner, admin, manager, analyst and viewer; API keys never outrank their user." },
-  { icon: "settings", title: "2FA and recovery", text: "TOTP, single-use recovery codes and hashed reset tokens." },
-  { icon: "history", title: "Audit trail", text: "Logins, billing, catalog and publishing actions are written to an audit log." },
+const STEPS = [
+  { n: "1", title: "Pasang Extension", text: "Ekstrak produk langsung dari browser saat Anda membuka halaman produk." },
+  { n: "2", title: "Kelola di Dashboard", text: "Atur, edit dan optimalkan produk sebelum dipublikasikan." },
+  { n: "3", title: "Publish ke WooCommerce", text: "Sinkronkan ke satu atau banyak toko dengan kategori yang dipetakan." },
+  { n: "4", title: "Mulai Jualan", text: "Produk siap dipasarkan, stok dan harga tetap terpantau." },
+];
+
+const BENEFITS = [
+  "Ekstraksi produk dari berbagai sumber",
+  "Kelola katalog produk secara terpusat",
+  "Publish ke WooCommerce tanpa copy-paste",
+  "Monitor perubahan harga dan stok",
+  "Preflight sebelum produk masuk ke toko",
 ];
 
 const PLANS = [
-  { name: "Free", price: "Rp 0", note: "forever", features: ["100 products", "500 credits / month", "1 source", "1 WooCommerce store", "CSV export"] },
-  { name: "Pro", price: "Rp 199.000", note: "per month", featured: true, features: ["5,000 products", "10,000 credits / month", "5 sources", "3 WooCommerce stores", "All connectors", "API access"] },
-  { name: "Business", price: "Rp 799.000", note: "per month", features: ["50,000 products", "100,000 credits / month", "20 sources", "10 WooCommerce stores", "Image mirroring", "Category mapping"] },
-  { name: "Enterprise", price: "Rp 4.999.000", note: "per month", features: ["1,000,000 products", "2,000,000 credits / month", "200 sources", "100 WooCommerce stores", "Custom connectors", "Dedicated support"] },
+  { name: "Free", price: "Rp 0", note: "selamanya", features: ["100 produk", "500 kredit / bulan", "1 source", "1 toko WooCommerce"] },
+  { name: "Pro", price: "Rp 199.000", note: "per bulan", featured: true, features: ["5.000 produk", "10.000 kredit / bulan", "5 source", "3 toko WooCommerce", "API access"] },
+  { name: "Business", price: "Rp 799.000", note: "per bulan", features: ["50.000 produk", "100.000 kredit / bulan", "20 source", "10 toko WooCommerce", "Image mirroring"] },
+  { name: "Enterprise", price: "Rp 4.999.000", note: "per bulan", features: ["1.000.000 produk", "2.000.000 kredit / bulan", "200 source", "100 toko WooCommerce", "Dedicated support"] },
 ];
 
 const FAQ = [
-  { q: "Which sources can be scraped?", a: "Bundled adapters cover Shopee, Tokopedia, Shopify, WooCommerce and WordPress stores, plus generic public product pages and tenant-defined CSS selectors. JavaScript-heavy pages should be captured with the Chrome extension, which reads the rendered page." },
-  { q: "Does it scrape private data?", a: "No. It reads public product pages you choose to open. It does not bypass logins, paywalls, CAPTCHAs or anti-bot systems." },
-  { q: "How does WooCommerce publishing work?", a: "You connect a store with its REST API key. Kromeku creates simple products through wc/v3, updates mapped products in place, and records failures for retry. Success is only shown after WooCommerce returns a product ID." },
-  { q: "Can I publish to more than one store?", a: "Yes. Each tenant can connect multiple WooCommerce stores (plan limits apply), map categories per store and queue the same product to several stores." },
-  { q: "Can I self-host?", a: "Yes. The backend is Go with MySQL, shipped as a single binary plus a static dashboard." },
-  { q: "What happens when the trial ends?", a: "The workspace moves to the Free plan unless you choose a paid plan. Data is not deleted." },
+  { q: "Sumber mana yang didukung?", a: "Shopee, Tokopedia, Shopify, WooCommerce, WordPress, halaman produk publik generik dan selector custom per domain. Halaman yang dirender JavaScript sebaiknya diambil lewat Chrome extension." },
+  { q: "Apakah mengambil data privat?", a: "Tidak. Kromeku hanya membaca halaman produk publik yang Anda pilih. Tidak ada bypass login, paywall, CAPTCHA atau anti-bot." },
+  { q: "Bagaimana cara publish ke WooCommerce?", a: "Hubungkan toko dengan consumer key/secret REST API. Kromeku membuat produk simple atau variable, memperbarui produk yang sudah terpetakan, dan mencatat error untuk di-retry." },
+  { q: "Bisa untuk beberapa toko?", a: "Ya. Setiap tenant bisa menghubungkan beberapa toko WooCommerce sesuai plan, dengan kategori dan aturan harga per toko." },
+  { q: "Apakah bisa di-self-host?", a: "Ya. Backend Go + MySQL dan dashboard statis, tersedia dalam satu binary." },
+  { q: "Apa yang terjadi setelah trial?", a: "Workspace turun ke plan Free. Data tidak dihapus dan bisa di-upgrade kapan saja." },
 ];
+
+const SOURCE_BRANDS = [
+  { name: "Shopee", mark: "S", color: "#ee4d2d", soft: "#fff1ee" },
+  { name: "Tokopedia", mark: "T", color: "#03ac0e", soft: "#eafaf0" },
+  { name: "Shopify", mark: "Sh", color: "#5e8e3e", soft: "#f0f7e8" },
+  { name: "WordPress", mark: "W", color: "#21759b", soft: "#eaf4fb" },
+  { name: "WooCommerce", mark: "Woo", color: "#7f54b3", soft: "#f4eefa" },
+  { name: "Website Lain", mark: "W", color: "#64748b", soft: "#f1f5f9" },
+];
+
+const DASH_MENU: [string, string][] = [
+  ["overview", "Dashboard"],
+  ["sources", "Sources"],
+  ["products", "Products"],
+  ["stores", "WooCommerce"],
+  ["jobs", "Automation"],
+  ["analytics", "Analytics"],
+  ["billing", "Subscription"],
+  ["settings", "Settings"],
+];
+
+function DashboardMock({ recent = false }: { recent?: boolean }) {
+  return (
+    <div className={`lp-dash ${recent ? "has-recent" : ""}`}>
+      <aside className="lp-dash-side">
+        <div className="lp-dash-brand">
+          <LogoMark size={22} />
+          <span>Kromeku</span>
+        </div>
+        <nav className="lp-dash-menu" aria-hidden="true">
+          {DASH_MENU.map(([icon, label], index) => (
+            <span key={label} className={index === 0 ? "active" : ""}>
+              <Icon name={icon} size={11} /> {label}
+            </span>
+          ))}
+        </nav>
+      </aside>
+      <div className="lp-dash-main">
+        <div className="lp-dash-top">
+          <strong>Dashboard</strong>
+          <span>1 Nov – 30 Nov 2026</span>
+        </div>
+        <div className="lp-dash-kpis">
+          <div><span>Total Produk</span><strong>125.430</strong><em>+12,5%</em></div>
+          <div><span>Sync Berhasil</span><strong>98,5%</strong><em>+1,2%</em></div>
+          <div><span>Active Stores</span><strong>5</strong><em>+0</em></div>
+        </div>
+        <div className="lp-chart-card">
+          <div className="lp-chart-head"><span>Aktivitas 30 Hari Terakhir</span><span>Produk</span></div>
+          <svg className="lp-chart" viewBox="0 0 360 110" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0 92 C30 86 42 64 70 70 C98 76 105 48 136 54 C166 60 178 38 208 44 C238 50 245 22 276 30 C306 38 324 16 360 20 L360 110 L0 110 Z" fill="#e9f1ff" />
+            <path d="M0 92 C30 86 42 64 70 70 C98 76 105 48 136 54 C166 60 178 38 208 44 C238 50 245 22 276 30 C306 38 324 16 360 20" fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M0 100 C40 94 55 84 88 88 C120 92 130 74 162 78 C194 82 210 64 242 68 C274 72 292 56 322 60 C338 62 348 52 360 50" fill="none" stroke="#22d3ee" strokeWidth="1.5" strokeDasharray="5 5" opacity=".8" />
+          </svg>
+          <div className="lp-chart-legend"><span>Scraping</span><span>Publishing</span></div>
+        </div>
+        {recent && (
+          <div className="lp-dash-recent">
+            {[
+              ["Shopee Scraping", "Berhasil · 12.450 produk", "success"],
+              ["Tokopedia Scraping", "Berhasil · 8.120 produk", "success"],
+              ["Sync ke WooCommerce", "Berhasil · 12.450 produk", "success"],
+            ].map(([title, sub, tone]) => (
+              <div key={title} className="lp-recent-row">
+                <span className={`lp-recent-dot ${tone}`} />
+                <div><strong>{title}</strong><span>{sub}</span></div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProductShot({ name, src }: { name: string; src: string }) {
+  return (
+    <div className="lp-product-shot" title={name}>
+      <span className="lp-shot-fallback" aria-hidden="true"><Icon name="products" size={22} /></span>
+      <img
+        src={src}
+        alt={name}
+        onError={(event) => { event.currentTarget.style.display = "none"; }}
+      />
+    </div>
+  );
+}
 
 export function LandingPage() {
   const { user, loading } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
 
   if (!loading && user) return <Navigate to="/overview" replace />;
 
   return (
-    <div className="lp">
+    <div className="lp" id="top">
       <header className="lp-header">
         <div className="lp-wrap lp-header-inner">
           <Link to="/" className="lp-brand" aria-label="Kromeku home">
-            <LogoMark size={40} />
+            <LogoMark size={38} />
             <span>
               <strong>Kromeku</strong>
-              <small>Marketplace → WooCommerce</small>
+              <small>Scraper → WooCommerce</small>
             </span>
           </Link>
           <nav className="lp-nav" aria-label="Main">
-            <a href="#pipeline">Workflow</a>
-            <a href="#features">Features</a>
-            <a href="#security">Security</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#top" className="active">Beranda</a>
+            <a href="#features">Fitur</a>
+            <a href="#pricing">Harga</a>
+            <a href="#workflow">Cara Kerja</a>
             <a href="#faq">FAQ</a>
           </nav>
           <div className="lp-header-actions">
-            <Link to="/login" className="lp-btn lp-btn-ghost">Sign in</Link>
-            <Link to="/register" className="lp-btn lp-btn-primary">Start free trial</Link>
+            <span className="lp-locale" aria-label="Bahasa Indonesia">ID</span>
+            <Link to="/login" className="lp-btn lp-btn-ghost">Login</Link>
+            <Link to="/register" className="lp-btn lp-btn-primary">Daftar Gratis</Link>
           </div>
+          <button
+            type="button"
+            className="lp-menu-btn"
+            aria-label={menuOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} size={20} />
+          </button>
         </div>
+        {menuOpen && (
+          <div className="lp-mobile-menu">
+            {[
+              ["#top", "Beranda"],
+              ["#features", "Fitur"],
+              ["#pricing", "Harga"],
+              ["#workflow", "Cara Kerja"],
+              ["#faq", "FAQ"],
+            ].map(([href, label]) => (
+              <a key={label} href={href} onClick={() => setMenuOpen(false)}>{label}</a>
+            ))}
+            <Link to="/login" onClick={() => setMenuOpen(false)}>Login</Link>
+          </div>
+        )}
       </header>
 
       <main>
         <section className="lp-hero">
-          <div className="lp-hero-glow" aria-hidden="true" />
+          <div className="lp-hero-blob one" aria-hidden="true" />
+          <div className="lp-hero-blob two" aria-hidden="true" />
           <div className="lp-wrap lp-hero-grid">
             <div className="lp-hero-copy">
               <span className="lp-eyebrow">Marketplace → WooCommerce</span>
               <h1>
-                Scrape product pages. <span>Publish to WooCommerce.</span>
+                Scrape Produk dari <span>Marketplace &amp; Website</span> dan Publish ke <span>WooCommerce</span> Secara Otomatis
               </h1>
               <p className="lp-lead">
-                Extract from marketplaces and public product pages, normalize into one catalog, then publish to one or
-                many WooCommerce stores through the official REST API. Every remote product ID is recorded.
+                Kromeku adalah solusi lengkap untuk mengambil produk dari Shopee, Tokopedia, Shopify, WordPress dan
+                website lainnya, kemudian mengirimkannya ke toko WooCommerce Anda.
               </p>
               <div className="lp-hero-actions">
                 <Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">
-                  Start 14-day trial <Icon name="arrow" size={16} />
+                  Mulai Gratis 14 Hari <Icon name="arrow" size={16} />
                 </Link>
-                <Link to="/login" className="lp-btn lp-btn-ghost lp-btn-lg">Sign in</Link>
+                <a href="#workflow" className="lp-btn lp-btn-ghost lp-btn-lg">
+                  <Icon name="play" size={15} /> Lihat Demo
+                </a>
               </div>
               <ul className="lp-hero-points">
-                <li><Icon name="check" size={14} /> 2,000 trial credits</li>
-                <li><Icon name="check" size={14} /> No card required</li>
-                <li><Icon name="check" size={14} /> Free plan includes 1 store</li>
+                <li><Icon name="check" size={14} /> Multi-Source</li>
+                <li><Icon name="check" size={14} /> Multi-Store</li>
+                <li><Icon name="check" size={14} /> SaaS Ready</li>
+                <li><Icon name="check" size={14} /> Data terisolasi</li>
               </ul>
             </div>
 
-            <div className="lp-mock" aria-hidden="true">
-              <div className="lp-mock-top">
-                <span className="lp-mock-dot" />
-                <span className="lp-mock-dot" />
-                <span className="lp-mock-dot" />
-                <span className="lp-mock-url">kromeku / woocommerce</span>
+            <div className="lp-hero-visual">
+              <div className="lp-source-stack" aria-hidden="true">
+                {SOURCE_BRANDS.map((brand) => (
+                  <div key={brand.name} className="lp-source-chip">
+                    <span className="lp-source-mark" style={{ background: brand.soft, color: brand.color }}>{brand.mark}</span>
+                    <span>{brand.name}</span>
+                  </div>
+                ))}
               </div>
-              <div className="lp-mock-body">
-                <div className="lp-mock-kpis">
-                  <div><span>Products</span><strong>8,420</strong><em>+312 this week</em></div>
-                  <div><span>Published</span><strong>7,986</strong><em>2 stores</em></div>
-                  <div><span>Failed jobs</span><strong>3</strong><em>ready to retry</em></div>
-                </div>
-                <div className="lp-mock-chart">
-                  {[32, 48, 38, 56, 44, 68, 61, 78, 70, 88, 76, 96].map((h, i) => (
-                    <span key={i} style={{ height: `${h}%` }} />
-                  ))}
-                </div>
-                <div className="lp-mock-rows">
-                  {[
-                    ["Kemeja Linen Premium", "Rp 249.000", "42"],
-                    ["Sepatu Canvas Classic", "Rp 389.000", "18"],
-                    ["Tas Kanvas Daily", "Rp 179.000", "27"],
-                  ].map(([name, price, stock]) => (
-                    <div key={name} className="lp-mock-row">
-                      <span className="lp-mock-thumb" />
-                      <span className="lp-mock-name">{name}</span>
-                      <span>{price}</span>
-                      <span className="lp-mock-stock">{stock} pcs</span>
-                    </div>
-                  ))}
-                </div>
+              <DashboardMock />
+              <div className="lp-ext-badge">
+                <span className="lp-ext-icon"><Icon name="extension" size={18} /></span>
+                <div><strong>Chrome Extension</strong><span>Ekstrak produk dengan mudah</span></div>
+              </div>
+              <div className="lp-publish-badge">
+                <span className="lp-woo-mark">Woo</span>
+                <div><strong>Publish ke</strong><span>WooCommerce</span></div>
               </div>
             </div>
           </div>
         </section>
 
-        <section className="lp-sources" aria-label="Supported sources">
-          <div className="lp-wrap lp-sources-inner">
-            <span className="lp-sources-label">Reads public pages from</span>
-            <div className="lp-source-chips">
-              {SOURCES.map((source) => <span key={source}>{source}</span>)}
+        <section className="lp-source-strip">
+          <div className="lp-wrap">
+            <p>Didukung oleh Marketplace &amp; Platform Terbaik</p>
+            <div className="lp-source-row">
+              {SOURCE_BRANDS.slice(0, 5).map((brand) => (
+                <span key={brand.name} className="lp-source-logo">
+                  <span style={{ background: brand.soft, color: brand.color }}>{brand.mark}</span>
+                  {brand.name}
+                </span>
+              ))}
+              <span className="lp-source-more">dan lainnya…</span>
             </div>
-            <span className="lp-sources-publish">
-              <Icon name="arrow" size={14} /> publishes through <strong>wc/v3</strong>
-            </span>
           </div>
         </section>
 
-        <section className="lp-section" id="pipeline">
+        <section className="lp-section" id="features">
           <div className="lp-wrap">
             <div className="lp-section-head">
-              <span className="lp-eyebrow">Business workflow</span>
-              <h2>From a product URL to a verified WooCommerce product.</h2>
-              <p>
-                Six stages, one tenant-scoped record. Extraction, review and publishing are separate on purpose, so a bad
-                page never reaches a live store unchecked.
-              </p>
+              <span className="lp-eyebrow">Fitur Unggulan</span>
+              <h2>Solusi Lengkap untuk Bisnis Online Anda</h2>
+              <p>Dari ekstraksi hingga publikasi, semua dalam satu platform yang powerful.</p>
             </div>
-            <div className="lp-flow">
-              {FLOW.map((step) => (
-                <article key={step.n} className="lp-flow-card">
-                  <div className="lp-flow-top">
-                    <span className="lp-flow-n">{step.n}</span>
-                    <span className="lp-flow-actor">{step.actor}</span>
-                  </div>
+            <div className="lp-features-grid">
+              {FEATURES.map((feature) => (
+                <article key={feature.title} className="lp-feature-card">
+                  <span className="lp-feature-icon"><Icon name={feature.icon} size={19} /></span>
+                  <h3>{feature.title}</h3>
+                  <p>{feature.text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-why">
+          <div className="lp-wrap lp-why-grid">
+            <div className="lp-why-copy">
+              <span className="lp-eyebrow">Kenapa Kromeku?</span>
+              <h2>Tingkatkan Produktivitas Bisnis E-Commerce Anda</h2>
+              <p>
+                Hemat waktu, tingkatkan penjualan, dan kelola semua produk dengan mudah dari satu dashboard modern.
+              </p>
+              <ul className="lp-checklist">
+                {BENEFITS.map((benefit) => (
+                  <li key={benefit}><Icon name="check" size={14} /> {benefit}</li>
+                ))}
+              </ul>
+              <a href="#features" className="lp-btn lp-btn-primary">Pelajari Lebih Lanjut <Icon name="arrow" size={15} /></a>
+            </div>
+            <div className="lp-why-visual">
+              <div className="lp-why-products" aria-hidden="true">
+                <div className="lp-product-card one"><ProductShot name="Sneaker" src="/landing/product-sneaker.png" /></div>
+                <div className="lp-product-card two"><ProductShot name="Headphones" src="/landing/product-headphones.png" /></div>
+                <div className="lp-product-card three"><ProductShot name="Bag" src="/landing/product-bag.png" /></div>
+              </div>
+              <div className="lp-why-dash">
+                <DashboardMock recent />
+              </div>
+              <span className="lp-export-fab" aria-hidden="true"><Icon name="exports" size={18} /></span>
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section lp-how" id="workflow">
+          <div className="lp-wrap">
+            <div className="lp-section-head">
+              <span className="lp-eyebrow">Cara Kerja</span>
+              <h2>Hanya 4 Langkah Mudah</h2>
+            </div>
+            <div className="lp-steps">
+              {STEPS.map((step, index) => (
+                <article key={step.n} className="lp-step-card">
+                  <span className="lp-step-number">{step.n}</span>
                   <h3>{step.title}</h3>
                   <p>{step.text}</p>
-                  <div className="lp-flow-tags">
-                    {step.tags.map((tag) => <span key={tag}>{tag}</span>)}
-                  </div>
+                  {index < STEPS.length - 1 && <span className="lp-step-arrow" aria-hidden="true"><Icon name="arrow" size={15} /></span>}
                 </article>
               ))}
-            </div>
-            <div className="lp-flow-note">
-              <Icon name="check" size={15} />
-              <span>
-                A publish is marked successful only after WooCommerce returns a product ID. Failures stay visible with the
-                provider message and can be retried from the activity view.
-              </span>
             </div>
           </div>
         </section>
 
-        <section className="lp-section lp-section-tint" id="features">
+        <section className="lp-section lp-pricing" id="pricing">
           <div className="lp-wrap">
-            <div className="lp-section-head">
-              <span className="lp-eyebrow">Capabilities</span>
-              <h2>The whole path, not just a scraper.</h2>
-              <p>
-                Four layers: capture, catalog, WooCommerce publishing and the operations that keep jobs, secrets and
-                quotas under control.
-              </p>
-            </div>
-            <div className="lp-feature-bands">
-              {FEATURE_GROUPS.map((group) => (
-                <div key={group.key} className="lp-feature-band">
-                  <div className="lp-feature-band-head">
-                    <span className="lp-feature-band-icon"><Icon name={group.icon} size={18} /></span>
-                    <h3>{group.title}</h3>
-                    <p>{group.lead}</p>
-                  </div>
-                  <div className="lp-feature-list">
-                    {group.items.map((item) => (
-                      <article key={item.title} className="lp-feature">
-                        <h4>{item.title}</h4>
-                        <p>{item.text}</p>
-                      </article>
-                    ))}
-                  </div>
+            <div className="lp-proof-grid">
+              <article className="lp-quote-card">
+                <span className="lp-eyebrow">Dibangun untuk operator katalog</span>
+                <h2>Satu alur dari halaman produk sampai draft WooCommerce.</h2>
+                <p className="lp-quote">
+                  “Kromeku menggabungkan scraping, review dan publishing dalam satu tempat. Setiap perubahan harga
+                  dan stok bisa dipantau sebelum masuk ke toko.”
+                </p>
+                <div className="lp-quote-person">
+                  <LogoMark size={38} />
+                  <div><strong>Tim Produk Kromeku</strong><span>Marketplace → WooCommerce</span></div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
+                <div className="lp-quote-tags">
+                  <span>Multi-store</span><span>Preflight</span><span>Audit trail</span>
+                </div>
+              </article>
 
-        <section className="lp-security" id="security">
-          <div className="lp-wrap lp-security-grid">
-            <div>
-              <span className="lp-eyebrow">Security</span>
-              <h2>Tenant isolation is enforced in the API.</h2>
-              <p>
-                Roles, scopes, hashed credentials and per-tenant checks are part of every request. The dashboard never
-                decides access on its own.
-              </p>
-              <Link to="/register" className="lp-btn lp-btn-primary">Create a workspace</Link>
+              <article className="lp-price-banner">
+                <span className="lp-price-eyebrow">Paket Harga</span>
+                <h2>Mulai dari <strong>Rp199.000</strong> <small>/ bulan</small></h2>
+                <p>Paket fleksibel untuk kebutuhan bisnis Anda. Mulai gratis, upgrade saat katalog tumbuh.</p>
+                <a href="#plans" className="lp-btn lp-btn-white">Lihat Semua Paket <Icon name="arrow" size={15} /></a>
+                <span className="lp-free-badge">14 Hari<br />Gratis</span>
+                <div className="lp-price-art" aria-hidden="true">
+                  <span className="lp-price-bar b1" /><span className="lp-price-bar b2" /><span className="lp-price-bar b3" />
+                  <span className="lp-price-laptop" />
+                </div>
+              </article>
             </div>
-            <div className="lp-security-grid-cards">
-              {SECURITY.map((item) => (
-                <article key={item.title}>
-                  <span><Icon name={item.icon} size={17} /></span>
-                  <h3>{item.title}</h3>
-                  <p>{item.text}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        <section className="lp-section" id="pricing">
-          <div className="lp-wrap">
-            <div className="lp-section-head">
-              <span className="lp-eyebrow">Pricing</span>
-              <h2>Start free, upgrade when the catalog grows.</h2>
-              <p>Prices in IDR. The 14-day trial uses Pro limits with 2,000 credits.</p>
-            </div>
-            <div className="lp-plans">
+            <div className="lp-plans" id="plans">
               {PLANS.map((plan) => (
                 <article key={plan.name} className={`lp-plan ${plan.featured ? "featured" : ""}`}>
-                  {plan.featured && <span className="lp-plan-badge">Most popular</span>}
+                  {plan.featured && <span className="lp-plan-badge">Paling populer</span>}
                   <h3>{plan.name}</h3>
                   <p className="lp-plan-price">{plan.price}<span>{plan.note}</span></p>
                   <ul>
@@ -379,7 +399,7 @@ export function LandingPage() {
                     ))}
                   </ul>
                   <Link to="/register" className={`lp-btn ${plan.featured ? "lp-btn-primary" : "lp-btn-ghost"}`}>
-                    {plan.name === "Free" ? "Start free" : "Start trial"}
+                    {plan.name === "Free" ? "Mulai gratis" : "Mulai trial"}
                   </Link>
                 </article>
               ))}
@@ -387,11 +407,11 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-section lp-section-tint" id="faq">
+        <section className="lp-section lp-faq-section" id="faq">
           <div className="lp-wrap lp-faq">
             <div className="lp-section-head">
               <span className="lp-eyebrow">FAQ</span>
-              <h2>Straight answers.</h2>
+              <h2>Pertanyaan yang sering diajukan.</h2>
             </div>
             {FAQ.map((item) => (
               <details key={item.q} className="lp-faq-item">
@@ -404,14 +424,12 @@ export function LandingPage() {
 
         <section className="lp-cta">
           <div className="lp-wrap lp-cta-inner">
-            <div>
-              <h2>Bring your first store in today.</h2>
-              <p>Connect WooCommerce, import a catalog and publish a draft in minutes. 14 days, 2,000 credits, no card.</p>
+            <span className="lp-cta-icon"><Icon name="arrow" size={22} /></span>
+            <div className="lp-cta-copy">
+              <h2>Siap Mengembangkan Bisnis Online Anda?</h2>
+              <p>Bergabunglah sekarang dan rasakan kemudahannya bersama Kromeku.</p>
             </div>
-            <div className="lp-cta-actions">
-              <Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">Create workspace</Link>
-              <Link to="/login" className="lp-btn lp-btn-ghost lp-btn-lg">Sign in</Link>
-            </div>
+            <Link to="/register" className="lp-btn lp-btn-white lp-btn-lg">Mulai Sekarang <Icon name="arrow" size={15} /></Link>
           </div>
         </section>
       </main>
@@ -420,32 +438,38 @@ export function LandingPage() {
         <div className="lp-wrap lp-footer-grid">
           <div>
             <Link to="/" className="lp-brand" aria-label="Kromeku home">
-              <LogoMark size={40} />
-              <span><strong>Kromeku</strong><small>Marketplace → WooCommerce</small></span>
+              <LogoMark size={38} />
+              <span><strong>Kromeku</strong><small>Scraper → WooCommerce</small></span>
             </Link>
-            <p>Public product data into an auditable WooCommerce catalog.</p>
+            <p>Data produk publik menjadi katalog WooCommerce yang bisa diaudit.</p>
           </div>
           <div>
-            <h4>Product</h4>
-            <a href="#pipeline">Workflow</a>
-            <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
-          </div>
-          <div>
-            <h4>Company</h4>
-            <a href="#security">Security</a>
+            <h4>Produk</h4>
+            <a href="#features">Fitur</a>
+            <a href="#pricing">Harga</a>
+            <a href="#workflow">Cara Kerja</a>
             <a href="#faq">FAQ</a>
-            <Link to="/login">Sign in</Link>
           </div>
           <div>
-            <h4>Legal</h4>
-            <Link to="/terms">Terms of Service</Link>
-            <Link to="/privacy">Privacy Policy</Link>
+            <h4>Akun</h4>
+            <Link to="/login">Login</Link>
+            <Link to="/register">Daftar gratis</Link>
+            <Link to="/terms">Syarat &amp; Ketentuan</Link>
+            <Link to="/privacy">Kebijakan Privasi</Link>
+          </div>
+          <div>
+            <h4>Ikuti</h4>
+            <div className="lp-socials">
+              <a href="#top" aria-label="Instagram">ig</a>
+              <a href="#top" aria-label="GitHub">gh</a>
+              <a href="#top" aria-label="WhatsApp">wa</a>
+            </div>
+            <p className="lp-footer-note">Public pages only. No CAPTCHA or login bypass.</p>
           </div>
         </div>
         <div className="lp-wrap lp-footer-bottom">
-          <span>© {new Date().getFullYear()} Kromeku</span>
-          <span>Reads public pages only. No CAPTCHA or login bypass.</span>
+          <span>© 2026 Kromeku. All rights reserved.</span>
+          <span>Marketplace scraper for WooCommerce.</span>
         </div>
       </footer>
     </div>

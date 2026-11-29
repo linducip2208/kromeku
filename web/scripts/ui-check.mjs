@@ -160,7 +160,7 @@ async function main() {
     if (route === "/products" && !body.includes("QA Product 1")) {
       failures.push(`${route}: seeded product not visible`);
     }
-    if (route === "/overview" && !body.includes("Products")) {
+    if (route === "/overview" && !body.includes("Total Produk")) {
       failures.push(`${route}: overview did not render`);
     }
     if (errors.length > before) {

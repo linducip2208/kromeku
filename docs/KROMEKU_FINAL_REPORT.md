@@ -47,11 +47,12 @@ extension/src/lib/errors.ts                     extraction error codes
 extension/tests/shopee.test.ts
 web/src/pages/Review.tsx                        review queue page
 web/src/pages/WooCommerce.tsx                   dashboard page
+web/src/pages/LandingPage.tsx                   public landing page (mockup rebuild)
+web/src/landing.css                             scoped landing styles
+web/src/pages/Overview.tsx                      admin dashboard (mockup rebuild)
+web/public/landing/product-*.png                product stills on the landing page
 web/src/components/Logo.tsx                   shared Kromeku SVG mark
 web/public/favicon.svg                        Kromeku mark (also in PWA/extension PNGs)
-web/public/landing/hero-wan.png               generated key visual
-web/public/landing/security-wan.png
-web/public/landing/cta-wan.png
 scripts/wan_landing.py                        local Wan generator
 scripts/wan_landing_hires.py                  1024×576 regeneration
 docs/KROMEKU_*.md, docs/WOOCOMMERCE.md
@@ -97,6 +98,8 @@ README.md                                     identity, migration count, feature
 - Fail/retry visibility in the dashboard.
 - Plan-based store quota.
 - Dashboard WooCommerce page (stores, publish, mapping, activity).
+- Admin dashboard rebuilt to the supplied reference: welcome banner, four KPI cards, 30-day chart, scraping progress, connected-store list, activity feed, job queue, upgrade card and security strip — all bound to real tenant data with empty states.
+- Public landing page rebuilt to the supplied reference: hero with dashboard mock, source strip, eight features, benefit section, four steps, pricing, FAQ and CTA.
 - Out-of-scope ERP/POS removed from navigation.
 
 ## 5. Features improved
