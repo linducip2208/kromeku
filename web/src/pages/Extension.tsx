@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ApiError } from "../lib/api";
+import { api, ApiError, getAccessToken } from "../lib/api";
 import { fmtDateTime, timeAgo } from "../lib/format";
 import type { ExtensionToken, Source } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
@@ -10,9 +10,46 @@ import { useToast } from "../context/ToastContext";
 
 export function ExtensionPage() {
   const { push } = useToast();
+  const [downloading, setDownloading] = useState(false);
   const tokens = useQuery<ExtensionToken[]>("/extension/tokens");
   const sources = useQuery<Source[]>("/sources");
   const [revoking, setRevoking] = useState<string | null>(null);
+
+  const downloadExtension = async () => {
+    setDownloading(true);
+    try {
+      const fetchZip = () => {
+        const token = getAccessToken();
+        return fetch("/api/v1/extension/download", {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+      };
+      let response = await fetchZip();
+      if (response.status === 401) {
+        await api.get("/auth/me");
+        response = await fetchZip();
+      }
+      if (!response.ok) {
+        throw new ApiError(response.status, "download_failed", "Could not download the extension");
+      }
+      const blob = await response.blob();
+      const disposition = response.headers.get("Content-Disposition") ?? "";
+      const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? "universal-scraper.zip";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      push("Extension downloaded", "success");
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Download failed", "error");
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   const revoke = async (token: ExtensionToken) => {
     if (!window.confirm(`Revoke the extension session "${token.device_label}"? The browser must sign in again.`)) return;
@@ -34,6 +71,11 @@ export function ExtensionPage() {
         title="Chrome extension"
         description="Manifest V3 extraction client. It extracts public product data in the browser and submits it through a revocable, scoped token."
         meta={<Badge tone="neutral">API {window.location.origin}</Badge>}
+        actions={
+          <Button variant="primary" loading={downloading} onClick={() => void downloadExtension()}>
+            <Icon name="imports" size={15} /> Download extension
+          </Button>
+        }
       />
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>

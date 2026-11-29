@@ -96,6 +96,7 @@ node scripts/recovery-check.mjs http://localhost:8090
 - `legal-config-check.mjs` runs against an instance started with `LEGAL_*` env vars and asserts the configured entity, contact and retention replace the placeholders.
 - `shell-check.mjs` logs in, asserts the desktop burger is hidden, opens a mega menu, checks the PWA manifest and service worker registration, and captures desktop/mobile screenshots.
 - `mega-check.mjs` hovers a mega menu, moves the pointer through the gap into the panel, scrolls with the wheel, and asserts the panel stays open until the pointer leaves.
+- `download-check.mjs` clicks the dashboard **Download extension** button and verifies the browser receives the ZIP.
 - `store-assets.mjs` seeds a demo workspace and captures the Chrome Web Store screenshots in `deploy/chrome-store/screenshots`.
 
 ## 4. API smoke test
@@ -209,4 +210,5 @@ The integration job needs a MySQL 8 service (or a CI service container) and shou
 | `node scripts/empty-account-check.mjs` | 22 routes pass on an empty workspace |
 | `node scripts/shell-check.mjs` | desktop burger hidden, mega menu opens, manifest 200, service worker registered, mobile drawer |
 | `node scripts/mega-check.mjs` | mega menu survives the hover gap and wheel scroll, closes only after leaving |
+| `node scripts/download-check.mjs` | authenticated download returns `universal-scraper-1.0.0.zip` (43.7 kB) |
 | `node scripts/recovery-check.mjs` | recovery, verification and legal pages pass |

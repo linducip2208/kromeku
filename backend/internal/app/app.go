@@ -236,6 +236,7 @@ func (a *App) buildRouter() http.Handler {
 			notifHandler.Routes(g)
 			settingsHandler.Routes(g)
 			apiKeyHandler.Routes(g)
+			extHandler.DownloadRoute(g)
 		})
 		pr.Group(func(g chi.Router) {
 			g.Use(httpapi.RequireScopeForMethod("products:read", "products:write"))

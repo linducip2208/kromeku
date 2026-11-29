@@ -31,11 +31,13 @@ COPY --from=build /out/api /app/api
 COPY --from=build /out/worker /app/worker
 COPY --from=build /out/migrate /app/migrate
 COPY --from=web /src/web/dist /app/web
+COPY extension/universal-scraper-1.0.0.zip /app/extension.zip
 
 ENV APP_ENV=production \
     HTTP_ADDR=:8080 \
     SERVE_WEB=true \
     WEB_DIR=/app/web \
+    EXTENSION_ZIP_PATH=/app/extension.zip \
     STORAGE_DIR=/data/storage \
     RUN_WORKER_IN_API=false \
     SHOW_DEV_CREDENTIALS=false

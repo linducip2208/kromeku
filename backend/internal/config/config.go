@@ -32,6 +32,7 @@ type Config struct {
 	WorkerCount        int
 	TenantConc         int
 	StorageDir         string
+	ExtensionZipPath   string
 	FetchTimeout       time.Duration
 	FetchMaxByte       int64
 	FetchMaxRedir      int
@@ -86,6 +87,7 @@ func Load() (*Config, error) {
 		WorkerCount:        envInt("WORKER_COUNT", 4),
 		TenantConc:         envInt("TENANT_CONCURRENCY", 4),
 		StorageDir:         env("STORAGE_DIR", "./storage"),
+		ExtensionZipPath:   env("EXTENSION_ZIP_PATH", "../extension/universal-scraper-1.0.0.zip"),
 		FetchTimeout:       envDur("FETCH_TIMEOUT", 20*time.Second),
 		FetchMaxByte:       int64(envInt("FETCH_MAX_BYTES", 8<<20)),
 		FetchMaxRedir:      envInt("FETCH_MAX_REDIRECTS", 5),

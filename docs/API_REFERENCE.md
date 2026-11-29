@@ -382,6 +382,7 @@ Events are idempotent per `(provider, event_id)`. Amount and currency must match
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/extension/sessions` | public | `{ email, password, device_label, browser, totp_code? }` → token, scopes, user, tenant, entitlements, credits, sources, connectors |
+| GET | `/extension/download` | user | Downloads the packaged extension ZIP. Dashboard users only; 404 when no package is configured. |
 | GET | `/extension/me` | user/extension | Refresh connection context |
 | POST | `/extension/heartbeat` | user/extension | `{ page_url, state }` → 204 |
 | GET | `/extension/tokens` | user/extension | Current user's device tokens |
