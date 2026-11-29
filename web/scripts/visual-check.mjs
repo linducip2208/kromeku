@@ -1,0 +1,21 @@
+﻿import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: true });
+const p = await b.newPage({ viewport: { width: 1440, height: 1000 } });
+const errs=[]; p.on("pageerror", e=>errs.push(e.message));
+await p.goto("http://localhost:8090/", { waitUntil: "networkidle" });
+await p.waitForTimeout(700);
+await p.screenshot({ path: "landing-desktop.png", fullPage: true });
+await p.setViewportSize({ width: 390, height: 844 });
+await p.waitForTimeout(500);
+await p.screenshot({ path: "landing-mobile.png", fullPage: true });
+// login and dashboard
+await p.setViewportSize({ width: 1440, height: 1000 });
+await p.goto("http://localhost:8090/login", { waitUntil: "networkidle" });
+await p.getByRole("button", { name: "Use these credentials" }).click();
+await p.locator('button[type="submit"]').click();
+await p.waitForURL("**/overview", { timeout: 15000 });
+await p.waitForTimeout(900);
+await p.screenshot({ path: "dashboard-new.png" });
+await b.close();
+if (errs.length) throw new Error(errs.join(" | "));
+console.log("shots ok");

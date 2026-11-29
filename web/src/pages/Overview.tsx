@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { AreaChart, BarList, Donut } from "../components/charts";
-import { Badge, Button, Card, DataTable, EmptyState, Kpi, PageHeader, ProgressBar, Skeleton } from "../components/ui";
+import { Badge, Button, Card, DataTable, EmptyState, Kpi, ProgressBar, Skeleton } from "../components/ui";
 import { fmtCompact, fmtMoney, qualityTone, statusTone, timeAgo } from "../lib/format";
 import type { Job, Overview as OverviewData, Product, UsageSummary } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
@@ -23,30 +23,51 @@ export function OverviewPage() {
 
   return (
     <>
-      <PageHeader
-        title={`Good to see you, ${tenant?.name ?? "there"}`}
-        description="Live operational snapshot from your catalog, extraction queue and commerce data."
-        actions={
-          <>
+      <section className="ov-hero">
+        <div className="ov-hero-copy">
+          <span className="ov-eyebrow">Workspace overview</span>
+          <h1>Good to see you, {tenant?.name ?? "there"}.</h1>
+          <p>
+            Live operational snapshot from your catalog, extraction queue and commerce data — every number comes from
+            your tenant-scoped rows.
+          </p>
+          <div className="ov-hero-meta">
+            <Badge tone={statusTone(entitlements?.status)} dot>
+              {entitlements?.plan_name ?? "—"} · {entitlements?.status ?? "loading"}
+            </Badge>
+            <span>
+              {data
+                ? `${fmtCompact(data.products)} products · ${fmtCompact(data.extractions_30d)} extractions in 30 days`
+                : "Loading workspace metrics…"}
+            </span>
+          </div>
+          <div className="ov-hero-actions">
             <Button icon="plus" onClick={() => navigate("/products?new=1")}>
               Add product
             </Button>
             <Button variant="primary" icon="extension" onClick={() => navigate("/extension")}>
               Connect extension
             </Button>
-          </>
-        }
-        meta={
-          <>
-            <Badge tone={statusTone(entitlements?.status)} dot>
-              {entitlements?.plan_name ?? "—"} · {entitlements?.status ?? "loading"}
-            </Badge>
-            <span className="muted small">
-              {data ? `${fmtCompact(data.products)} products · ${fmtCompact(data.extractions_30d)} extractions in 30 days` : "Loading workspace metrics…"}
-            </span>
-          </>
-        }
-      />
+          </div>
+        </div>
+        <div className="ov-hero-stats">
+          <div>
+            <span>Plan</span>
+            <strong>{entitlements?.plan_name ?? "—"}</strong>
+            <em>{entitlements?.status ?? "loading"}</em>
+          </div>
+          <div>
+            <span>Credits</span>
+            <strong>{usage.loading ? "—" : fmtCompact(usage.data?.usage.credits_balance ?? 0)}</strong>
+            <em>{creditUsed} used this period</em>
+          </div>
+          <div>
+            <span>Open jobs</span>
+            <strong>{overview.loading ? "—" : fmtCompact(data?.open_jobs ?? 0)}</strong>
+            <em>queued or running</em>
+          </div>
+        </div>
+      </section>
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
         <Kpi label="Products" value={overview.loading ? <Skeleton width={70} height={24} /> : fmtCompact(data?.products)} icon="products" tone="accent" hint={data ? `${data.products_last_7d} added in the last 7 days` : undefined} />
@@ -63,7 +84,18 @@ export function OverviewPage() {
           subtitle="Products added per day over the last 30 days"
           actions={usage.data && <span className="muted small">{Math.round(creditPercent)}% credits used</span>}
         >
-          {overview.loading ? <Skeleton height={200} /> : <AreaChart data={daily} height={210} />}
+          {overview.loading ? (
+            <Skeleton height={200} />
+          ) : daily.some((point) => point.value > 0) ? (
+            <AreaChart data={daily} height={210} />
+          ) : (
+            <div className="chart-empty">
+              <span><Icon name="analytics" size={20} /></span>
+              <strong>No catalog activity yet</strong>
+              <p>Add a source or extract your first product to see growth here.</p>
+              <Button size="sm" onClick={() => navigate("/sources")}>Add a source</Button>
+            </div>
+          )}
           {usage.data && (
             <div style={{ marginTop: 14 }}>
               <div className="row-between small muted" style={{ marginBottom: 5 }}>

@@ -37,3 +37,8 @@ Thumbs.db
 
 # Test screenshots
 web/mega-*.png
+
+# Local visual audit shots
+web/audit-*.png
+web/landing-*.png
+web/dashboard-*.png

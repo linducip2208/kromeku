@@ -94,7 +94,7 @@ node scripts/recovery-check.mjs http://localhost:8090
 - `empty-account-check.mjs` registers a tenant with **no** data and visits 22 routes, failing on blank pages, app error states, HTTP 5xx or console errors. This is what caught the null `by_source` crash on the analytics overview.
 - `recovery-check.mjs` walks the commercial flows in a real browser: Terms/Privacy render, forgot-password returns a development link, reset succeeds and revokes the session, login with the new password works, the unverified banner appears, resend→verify clears it.
 - `legal-config-check.mjs` runs against an instance started with `LEGAL_*` env vars and asserts the configured entity, contact and retention replace the placeholders.
-- `shell-check.mjs` logs in, asserts the desktop burger is hidden, opens a mega menu, checks the PWA manifest and service worker registration, and captures desktop/mobile screenshots.
+- `shell-check.mjs` opens the public landing page, then logs in, asserts the desktop burger is hidden, opens a mega menu, checks the PWA manifest and service worker registration, and captures desktop/mobile screenshots.
 - `mega-check.mjs` hovers a mega menu, moves the pointer through the gap into the panel, scrolls with the wheel, and asserts the panel stays open until the pointer leaves.
 - `download-check.mjs` clicks the dashboard **Download extension** button and verifies the browser receives the ZIP.
 - `store-assets.mjs` seeds a demo workspace and captures the Chrome Web Store screenshots in `deploy/chrome-store/screenshots`.

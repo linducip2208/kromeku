@@ -57,6 +57,7 @@ Compose runs MySQL 8.4, the API and a worker. The Docker path is provided as a d
 - **Commerce**: stores, orders, purchases, sales, inventory with movements, expenses, profit & loss, POS integration settings.
 - **Operations**: durable MySQL job queue with exponential backoff, dead letters, tenant concurrency, scheduler, image mirroring, import/export pipelines, notifications, audit logs, analytics.
 - **Dashboard**: React SPA with a Tillora-derived shell (topbar, mega menu, mobile drawer), 23 routes, real API data, responsive down to 360 px, installable PWA (manifest, service worker, offline page).
+- **Public landing page**: hero, pipeline, features, security, pricing, FAQ and CTA at `/`, with real plan tiers and the same PWA shell.
 - **Security**: tenant isolation, method-aware scopes, SSRF-hardened fetcher (DNS pinning, private ranges, redirect validation), AES-GCM credential encryption, webhook signature verification, TOTP 2FA, hashed single-use recovery tokens.
 
 Honest feature matrix and gaps: [`docs/FEATURES.md`](docs/FEATURES.md).

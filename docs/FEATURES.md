@@ -149,6 +149,7 @@ overview, products, product detail, sources, connectors, extraction jobs, histor
 |---|---|
 | Enterprise layout, responsive navigation, topbar, notifications | Implemented |
 | Tillora-derived shell: topbar, mega menu, mobile drawer, 360 px layout | Implemented, browser-verified |
+| Public landing page at `/`: hero, pipeline, features, security, pricing, FAQ | Implemented, browser-verified |
 | Installable PWA: manifest, service worker, offline page, icons | Implemented, manifest + SW verified |
 | Download extension button (authenticated, single ZIP) | Implemented |
 | Real tables with search/filter/sort/pagination | Implemented |
