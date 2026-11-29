@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"universalscraper/internal/apperr"
 	"universalscraper/internal/audit"
 	"universalscraper/internal/httpapi"
 	"universalscraper/internal/httpx"
@@ -27,6 +28,8 @@ func (h *Handler) PublicRoutes(r chi.Router) {
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/plans", h.plans)
 	r.Get("/billing/config", h.config)
+	r.Get("/billing/change-preview", h.changePreview)
+	r.Get("/billing/credits", h.billingCredits)
 	r.Get("/subscriptions", h.subscription)
 	r.With(httpapi.RequirePermission("billing:manage")).Post("/subscriptions/checkout", h.checkout)
 	r.With(httpapi.RequirePermission("billing:manage")).Post("/subscriptions/cancel", h.cancel)
@@ -68,7 +71,44 @@ func (h *Handler) subscription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	balance, _ := h.svc.CreditBalance(r.Context(), p.TenantID)
-	httpx.OK(w, r, map[string]any{"subscription": sub, "entitlements": ent, "credits_balance": balance}, nil)
+	moneyCredit, _ := h.svc.BillingCreditBalance(r.Context(), p.TenantID)
+	httpx.OK(w, r, map[string]any{"subscription": sub, "entitlements": ent,
+		"credits_balance": balance, "billing_credit_balance": moneyCredit}, nil)
+}
+
+func (h *Handler) changePreview(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	planID := strings.TrimSpace(r.URL.Query().Get("plan_id"))
+	if planID == "" {
+		httpx.Fail(w, r, apperr.InvalidField("plan_id", "plan_id is required"))
+		return
+	}
+	preview, err := h.svc.ChangePreview(r.Context(), p.TenantID, planID, r.URL.Query().Get("interval"))
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, preview, nil)
+}
+
+func (h *Handler) billingCredits(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	balance, err := h.svc.BillingCreditBalance(r.Context(), p.TenantID)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	history, err := h.svc.BillingCreditHistory(r.Context(), p.TenantID, httpx.QueryInt(r.URL.Query(), "limit", 50))
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	notes, err := h.svc.CreditNotes(r.Context(), p.TenantID, 50)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, map[string]any{"balance": balance, "entries": history, "credit_notes": notes}, nil)
 }
 
 func (h *Handler) checkout(w http.ResponseWriter, r *http.Request) {

@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { fmtBytes, fmtDate, fmtDateTime, fmtMoney, fmtNumber, statusTone } from "../lib/format";
-import type { CheckoutResult, CreditEntry, Entitlements, Invoice, Payment, Plan, SubscriptionView, UsageSummary } from "../lib/types";
+import type { BillingPreview, CheckoutResult, CreditEntry, Entitlements, Invoice, Payment, Plan, SubscriptionView, UsageSummary } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, CopyButton, DataTable, EmptyState, Field, Kpi, Modal, PageHeader, ProgressBar } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -10,7 +10,7 @@ import { useAuth } from "../context/AuthContext";
 export function BillingPage() {
   const { push } = useToast();
   const { reload } = useAuth();
-  const subscription = useQuery<{ subscription: SubscriptionView; entitlements: Entitlements; credits_balance: number }>("/subscriptions");
+  const subscription = useQuery<{ subscription: SubscriptionView; entitlements: Entitlements; credits_balance: number; billing_credit_balance?: number }>("/subscriptions");
   const plans = useQuery<Plan[]>("/plans");
   const usage = useQuery<{ usage: UsageSummary; credit_history: CreditEntry[] }>("/usage");
   const invoices = useQuery<Invoice[]>("/invoices?per_page=25");
@@ -24,6 +24,23 @@ export function BillingPage() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<CheckoutResult | null>(null);
   const [invoiceDetail, setInvoiceDetail] = useState<Invoice | null>(null);
+  const [preview, setPreview] = useState<BillingPreview | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+
+  useEffect(() => {
+    if (!checkoutPlan) {
+      setPreview(null);
+      return;
+    }
+    let cancelled = false;
+    setPreviewBusy(true);
+    api
+      .get<BillingPreview>(`/billing/change-preview?plan_id=${encodeURIComponent(checkoutPlan.id)}&interval=${interval}`)
+      .then((res) => { if (!cancelled) setPreview(res.data); })
+      .catch(() => { if (!cancelled) setPreview(null); })
+      .finally(() => { if (!cancelled) setPreviewBusy(false); });
+    return () => { cancelled = true; };
+  }, [checkoutPlan, interval]);
 
   const current = subscription.data?.subscription;
   const entitlements = subscription.data?.entitlements;
@@ -100,6 +117,7 @@ export function BillingPage() {
         <Kpi label="Products" value={`${fmtNumber(summary?.products.used)} / ${fmtNumber(summary?.products.limit)}`} icon="products" tone="info" />
         <Kpi label="Extractions this month" value={`${fmtNumber(metric("extractions")?.used ?? 0)} / ${fmtNumber(metric("extractions")?.limit ?? entitlements?.max_jobs_per_month)}`} icon="jobs" tone="warning" />
         <Kpi label="Storage" value={summary ? fmtBytes(summary.storage_bytes) : "—"} icon="inventory" tone="neutral" hint={summary ? `Limit ${fmtBytes(summary.storage_limit)}` : undefined} />
+        <Kpi label="Account credit" value={fmtMoney(subscription.data?.billing_credit_balance ?? 0, "IDR")} icon="billing" tone="success" hint="Applied to the next invoice" />
       </div>
 
       <Card title="Plans" subtitle="Upgrades activate on verified payment. Downgrades apply at the end of the current period." className="stack">
@@ -244,22 +262,40 @@ export function BillingPage() {
           </Field>
           <div className="info-tile">
             <span>Amount due</span>
-            {(() => {
-              const base = checkoutPlan ? (interval === "yearly" ? checkoutPlan.price_yearly : checkoutPlan.price_monthly) : 0;
-              const rate = billingConfig.data?.tax_rate_percent ?? 0;
-              const tax = Math.round(base * rate) / 100;
-              const total = Math.round((base + tax) * 100) / 100;
-              return (
-                <>
-                  <strong>{checkoutPlan ? fmtMoney(total, checkoutPlan.currency) : "—"}</strong>
-                  {rate > 0 && (
-                    <p className="muted small" style={{ marginTop: 6 }}>
-                      {fmtMoney(base, checkoutPlan?.currency ?? "IDR")} + {rate}% tax {fmtMoney(tax, checkoutPlan?.currency ?? "IDR")}
-                    </p>
-                  )}
-                </>
-              );
-            })()}
+            {previewBusy && !preview ? (
+              <strong className="muted small">Calculating…</strong>
+            ) : preview ? (
+              <>
+                <strong>{fmtMoney(preview.total, preview.currency)}</strong>
+                <p className="muted small" style={{ marginTop: 6 }}>
+                  {fmtMoney(preview.subtotal, preview.currency)} − credit {fmtMoney(preview.credit_applied, preview.currency)}
+                  {preview.tax > 0 ? ` + tax ${fmtMoney(preview.tax, preview.currency)}` : ""}
+                </p>
+                {preview.credit_applied > 0 && (
+                  <p className="muted tiny" style={{ marginTop: 4 }}>
+                    Unused time {fmtMoney(preview.unused_amount, preview.currency)} · account credit {fmtMoney(preview.available_credit, preview.currency)}
+                  </p>
+                )}
+                <p className="muted tiny" style={{ marginTop: 4 }}>{preview.message}</p>
+              </>
+            ) : (
+              (() => {
+                const base = checkoutPlan ? (interval === "yearly" ? checkoutPlan.price_yearly : checkoutPlan.price_monthly) : 0;
+                const rate = billingConfig.data?.tax_rate_percent ?? 0;
+                const tax = Math.round(base * rate) / 100;
+                const total = Math.round((base + tax) * 100) / 100;
+                return (
+                  <>
+                    <strong>{checkoutPlan ? fmtMoney(total, checkoutPlan.currency) : "—"}</strong>
+                    {rate > 0 && (
+                      <p className="muted small" style={{ marginTop: 6 }}>
+                        {fmtMoney(base, checkoutPlan?.currency ?? "IDR")} + {rate}% tax {fmtMoney(tax, checkoutPlan?.currency ?? "IDR")}
+                      </p>
+                    )}
+                  </>
+                );
+              })()
+            )}
           </div>
           <p className="muted tiny">
             Yearly billing is prepaid for twelve months. Downgrades take effect at the end of the current period.
@@ -304,6 +340,7 @@ export function BillingPage() {
           <div className="stack">
             <div className="info-grid">
               <div className="info-tile"><span>Subtotal</span><strong>{fmtMoney(invoiceDetail.subtotal, invoiceDetail.currency)}</strong></div>
+              {(invoiceDetail.credit_applied ?? 0) > 0 && <div className="info-tile"><span>Credit applied</span><strong>−{fmtMoney(invoiceDetail.credit_applied ?? 0, invoiceDetail.currency)}</strong></div>}
               {invoiceDetail.tax > 0 && <div className="info-tile"><span>Tax</span><strong>{fmtMoney(invoiceDetail.tax, invoiceDetail.currency)}</strong></div>}
               <div className="info-tile"><span>Total</span><strong>{fmtMoney(invoiceDetail.total, invoiceDetail.currency)}</strong></div>
               <div className="info-tile"><span>Status</span><strong><Badge tone={statusTone(invoiceDetail.status)}>{invoiceDetail.status}</Badge></strong></div>

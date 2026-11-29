@@ -60,6 +60,7 @@ type Invoice struct {
 	Currency        string        `json:"currency"`
 	Subtotal        float64       `json:"subtotal"`
 	Tax             float64       `json:"tax"`
+	CreditApplied   float64       `json:"credit_applied"`
 	Total           float64       `json:"total"`
 	Description     string        `json:"description"`
 	PlanID          string        `json:"plan_id,omitempty"`
@@ -218,7 +219,6 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 	if in.Interval == "yearly" {
 		amount = plan.PriceYearly
 	}
-	tax, total := s.taxLines(amount)
 	cur, err := s.Subscription(ctx, tenantID)
 	if err != nil {
 		return nil, err
@@ -233,10 +233,8 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 	}
 	curPlan, _ := s.Plan(ctx, cur.PlanID)
 	periodEnds := time.Time{}
-	if cur.CurrentPeriodEnd != "" {
-		if t, perr := time.Parse("2006-01-02", cur.CurrentPeriodEnd); perr == nil {
-			periodEnds = t
-		}
+	if t, ok := parseDate(cur.CurrentPeriodEnd); ok {
+		periodEnds = t
 	}
 	currentPaid := (cur.Status == "active" || cur.Status == "past_due" ||
 		(cur.Status == "canceled" && periodEnds.After(s.clock()))) && curPlan != nil && curPlan.PriceMonthly > 0
@@ -254,6 +252,11 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		return &CheckoutResult{Scheduled: true, Message: fmt.Sprintf("%s will take effect at the end of the current billing period.", plan.Name)}, nil
 	}
 	now := s.clock()
+	preview, err := s.previewFor(ctx, tenantID, cur, curPlan, plan, in.Interval)
+	if err != nil {
+		return nil, err
+	}
+	tax, total := preview.Tax, preview.Total
 	periodEnd := now.AddDate(0, 1, 0)
 	if in.Interval == "yearly" {
 		periodEnd = now.AddDate(1, 0, 0)
@@ -269,10 +272,10 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		invoiceID := ids.New()
 		due := now.Add(72 * time.Hour)
 		_, err = tx.ExecContext(ctx, `INSERT INTO invoices
-			(id, tenant_id, number, status, currency, subtotal, tax, total, description, plan_id, billing_interval,
+			(id, tenant_id, number, status, currency, subtotal, tax, credit_applied, total, description, plan_id, billing_interval,
 			 period_start, period_end, due_at, issued_at, created_at, updated_at)
-			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			invoiceID, tenantID, number, plan.Currency, amount, tax, total, desc, plan.ID, in.Interval,
+			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			invoiceID, tenantID, number, plan.Currency, amount, tax, preview.CreditApplied, total, desc, plan.ID, in.Interval,
 			now.Format("2006-01-02"), periodEnd.Format("2006-01-02"), due, now, now, now)
 		if err != nil {
 			return err
@@ -280,6 +283,23 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 		if _, err := tx.ExecContext(ctx, `INSERT INTO invoice_items (id, tenant_id, invoice_id, description, quantity, unit_price, amount)
 			VALUES (?,?,?,?,1,?,?)`, ids.New(), tenantID, invoiceID, desc, amount, amount); err != nil {
 			return err
+		}
+		if preview.CreditApplied > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO invoice_items (id, tenant_id, invoice_id, description, quantity, unit_price, amount)
+				VALUES (?,?,?,?,1,?,?)`, ids.New(), tenantID, invoiceID, "Proration credit (unused time and account credit)",
+				-preview.CreditApplied, -preview.CreditApplied); err != nil {
+				return err
+			}
+			// Grant the unused value first, then consume the credit that was
+			// actually applied. Any remainder stays available for next time.
+			if preview.UnusedAmount > 0 {
+				if _, err := s.addBillingCreditTx(ctx, tx, tenantID, preview.UnusedAmount, plan.Currency, "proration_grant", number, userID); err != nil {
+					return err
+				}
+			}
+			if _, err := s.addBillingCreditTx(ctx, tx, tenantID, -preview.CreditApplied, plan.Currency, "proration_applied", number, userID); err != nil {
+				return err
+			}
 		}
 		paymentID := ids.New()
 		_, err = tx.ExecContext(ctx, `INSERT INTO payments
@@ -290,7 +310,7 @@ func (s *Service) Checkout(ctx context.Context, tenantID, userID, email, name st
 			return err
 		}
 		inv = &Invoice{ID: invoiceID, TenantID: tenantID, Number: number, Status: "open", Currency: plan.Currency,
-			Subtotal: amount, Tax: tax, Total: total, Description: desc, PlanID: plan.ID, BillingInterval: in.Interval,
+			Subtotal: amount, Tax: tax, CreditApplied: preview.CreditApplied, Total: total, Description: desc, PlanID: plan.ID, BillingInterval: in.Interval,
 			PeriodStart: now.Format("2006-01-02"), PeriodEnd: periodEnd.Format("2006-01-02"), DueAt: &due, IssuedAt: now}
 		pay = &Payment{ID: paymentID, InvoiceID: invoiceID, InvoiceNumber: number, Provider: in.Provider,
 			ProviderRef: number, Method: "checkout", Amount: total, Currency: plan.Currency, Status: "pending", CreatedAt: now}
@@ -320,13 +340,14 @@ An invoice has been created for your Kromeku workspace.
 Invoice : %s
 Plan    : %s (%s)
 Subtotal: %s
+Credit  : %s
 Tax     : %s
 Total   : %s
 Due     : %s
 
 Review or pay the invoice here: %s
-`, inv.Number, plan.Name, in.Interval, moneyText(amount, plan.Currency), moneyText(tax, plan.Currency),
-		moneyText(total, plan.Currency), inv.DueAt.Format("2 Jan 2006"), s.billingLink())
+`, inv.Number, plan.Name, in.Interval, moneyText(amount, plan.Currency), moneyText(preview.CreditApplied, plan.Currency),
+		moneyText(tax, plan.Currency), moneyText(total, plan.Currency), inv.DueAt.Format("2 Jan 2006"), s.billingLink())
 	if checkout != nil && checkout.RedirectURL != "" {
 		body += "\nPayment page: " + checkout.RedirectURL + "\n"
 	}
@@ -417,7 +438,7 @@ func (s *Service) Invoices(ctx context.Context, tenantID string, limit, offset i
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoices WHERE tenant_id=?`, tenantID).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, total, description,
+	rows, err := s.db.QueryContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, credit_applied, total, description,
 		COALESCE(plan_id,''), billing_interval, COALESCE(period_start,''), COALESCE(period_end,''), due_at, issued_at, paid_at
 		FROM invoices WHERE tenant_id=? ORDER BY issued_at DESC, id DESC LIMIT ? OFFSET ?`, tenantID, limit, offset)
 	if err != nil {
@@ -439,7 +460,7 @@ func scanInvoice(sc interface{ Scan(...any) error }) (*Invoice, error) {
 	var inv Invoice
 	var due, paid sql.NullTime
 	if err := sc.Scan(&inv.ID, &inv.TenantID, &inv.Number, &inv.Status, &inv.Currency, &inv.Subtotal, &inv.Tax,
-		&inv.Total, &inv.Description, &inv.PlanID, &inv.BillingInterval, &inv.PeriodStart, &inv.PeriodEnd,
+		&inv.CreditApplied, &inv.Total, &inv.Description, &inv.PlanID, &inv.BillingInterval, &inv.PeriodStart, &inv.PeriodEnd,
 		&due, &inv.IssuedAt, &paid); err != nil {
 		return nil, err
 	}
@@ -460,7 +481,7 @@ func (s *Service) Invoice(ctx context.Context, tenantID, id string) (*Invoice, e
 	if id == "" {
 		inv, err = s.latestInvoice(ctx, tenantID)
 	} else {
-		inv, err = scanInvoice(s.db.QueryRowContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, total,
+		inv, err = scanInvoice(s.db.QueryRowContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, credit_applied, total,
 			description, COALESCE(plan_id,''), billing_interval, COALESCE(period_start,''), COALESCE(period_end,''),
 			due_at, issued_at, paid_at FROM invoices WHERE tenant_id=? AND id=?`, tenantID, id))
 	}
@@ -478,7 +499,7 @@ func (s *Service) Invoice(ctx context.Context, tenantID, id string) (*Invoice, e
 }
 
 func (s *Service) latestInvoice(ctx context.Context, tenantID string) (*Invoice, error) {
-	inv, err := scanInvoice(s.db.QueryRowContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, total,
+	inv, err := scanInvoice(s.db.QueryRowContext(ctx, `SELECT id, tenant_id, number, status, currency, subtotal, tax, credit_applied, total,
 		description, COALESCE(plan_id,''), billing_interval, COALESCE(period_start,''), COALESCE(period_end,''),
 		due_at, issued_at, paid_at FROM invoices WHERE tenant_id=? ORDER BY issued_at DESC LIMIT 1`, tenantID))
 	if errors.Is(err, sql.ErrNoRows) {
@@ -720,7 +741,7 @@ func (s *Service) activatePlanInTx(ctx context.Context, tx *sql.Tx, tenantID, pl
 		return err
 	}
 	if err == nil && curPlan == planID && curEnd.Valid {
-		if t, perr := time.Parse("2006-01-02", curEnd.String); perr == nil && t.After(now) {
+		if t, ok := parseDate(curEnd.String); ok && t.After(now) {
 			start = t
 		}
 	}

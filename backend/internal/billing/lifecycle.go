@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"universalscraper/internal/ids"
@@ -148,7 +149,18 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 	if interval == "yearly" {
 		amount = plan.PriceYearly
 	}
-	tax, total := s.taxLines(amount)
+	if amount <= 0 {
+		return false, nil
+	}
+	// Existing account credit (credit notes, leftover proration) reduces the
+	// amount due on every renewal invoice.
+	available, err := s.BillingCreditBalance(ctx, tenantID)
+	if err != nil {
+		return false, err
+	}
+	credit := roundMoney(math.Min(available, amount))
+	net := roundMoney(amount - credit)
+	tax, total := s.taxLines(net)
 	startStr := periodStart.Format("2006-01-02")
 	var existing int
 	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM invoices
@@ -157,9 +169,6 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 		return false, err
 	}
 	if existing > 0 {
-		return false, nil
-	}
-	if amount <= 0 {
 		return false, nil
 	}
 	end := periodStart.AddDate(0, 1, 0)
@@ -176,16 +185,25 @@ func (s *Service) createRenewalInvoice(ctx context.Context, tenantID, planID, in
 		now := s.clock()
 		due := now.AddDate(0, 0, 7)
 		if _, err := tx.ExecContext(ctx, `INSERT INTO invoices
-			(id, tenant_id, number, status, currency, subtotal, tax, total, description, plan_id, billing_interval,
+			(id, tenant_id, number, status, currency, subtotal, tax, credit_applied, total, description, plan_id, billing_interval,
 			 period_start, period_end, due_at, issued_at, created_at, updated_at)
-			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-			invoiceID, tenantID, number, plan.Currency, amount, tax, total, desc, plan.ID, interval,
+			VALUES (?,?,?,'open',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			invoiceID, tenantID, number, plan.Currency, amount, tax, credit, total, desc, plan.ID, interval,
 			startStr, end.Format("2006-01-02"), due, now, now, now); err != nil {
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO invoice_items (id, tenant_id, invoice_id, description, quantity, unit_price, amount)
 			VALUES (?,?,?,?,1,?,?)`, ids.New(), tenantID, invoiceID, desc, amount, amount); err != nil {
 			return err
+		}
+		if credit > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO invoice_items (id, tenant_id, invoice_id, description, quantity, unit_price, amount)
+				VALUES (?,?,?,?,1,?,?)`, ids.New(), tenantID, invoiceID, "Account credit applied", -credit, -credit); err != nil {
+				return err
+			}
+			if _, err := s.addBillingCreditTx(ctx, tx, tenantID, -credit, plan.Currency, "credit_applied", number, ""); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO payments
 			(id, tenant_id, invoice_id, provider, provider_ref, method, amount, currency, status, created_at, updated_at)

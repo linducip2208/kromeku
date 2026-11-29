@@ -475,6 +475,7 @@ export interface Invoice {
   currency: string;
   subtotal: number;
   tax: number;
+  credit_applied?: number;
   total: number;
   description: string;
   plan_id?: string;
@@ -537,6 +538,51 @@ export interface CreditEntry {
   balance_after: number;
   reason: string;
   reference?: string;
+  created_at: string;
+}
+
+export interface BillingPreview {
+  current_plan_id: string;
+  current_plan_name: string;
+  target_plan_id: string;
+  target_plan_name: string;
+  interval: string;
+  direction: string;
+  immediate: boolean;
+  effective_at: string;
+  current_period_end?: string;
+  days_remaining: number;
+  subtotal: number;
+  unused_amount: number;
+  available_credit: number;
+  credit_applied: number;
+  tax: number;
+  total: number;
+  currency: string;
+  message: string;
+}
+
+export interface BillingCreditEntry {
+  id: string;
+  delta: number;
+  balance_after: number;
+  currency: string;
+  reason: string;
+  reference?: string;
+  created_at: string;
+}
+
+export interface CreditNote {
+  id: string;
+  tenant_id: string;
+  number: string;
+  invoice_id?: string;
+  amount: number;
+  currency: string;
+  reason: string;
+  status: string;
+  applied_invoice_id?: string;
+  applied_at?: string;
   created_at: string;
 }
 

@@ -40,6 +40,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/invoices", h.invoices)
 		r.Get("/payments", h.payments)
 		r.Post("/payments/{id}/verify", h.verifyPayment)
+		r.Post("/credit-notes", h.issueCreditNote)
+		r.Get("/credit-notes", h.creditNotes)
 		r.Get("/plans", h.plans)
 		r.Patch("/plans/{id}", h.updatePlan)
 		r.Get("/system", h.system)
@@ -451,6 +453,52 @@ func (h *Handler) verifyPayment(w http.ResponseWriter, r *http.Request) {
 	audit.WriteAs(r.Context(), h.db, in.TenantID, p.UserID, "platform", "payment.verify_manual", "payment", pay.ID,
 		map[string]any{"evidence": in.Evidence, "amount": pay.Amount}, r)
 	httpx.OK(w, r, pay, nil)
+}
+
+func (h *Handler) issueCreditNote(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		TenantID  string  `json:"tenant_id"`
+		Amount    float64 `json:"amount"`
+		Currency  string  `json:"currency"`
+		Reason    string  `json:"reason"`
+		InvoiceID string  `json:"invoice_id"`
+	}
+	if err := httpx.DecodeJSON(w, r, &in, 16<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	if strings.TrimSpace(in.TenantID) == "" {
+		httpx.Fail(w, r, apperr.InvalidField("tenant_id", "tenant_id is required"))
+		return
+	}
+	p, ok := identity.From(r.Context())
+	if !ok {
+		httpx.Fail(w, r, apperr.ErrUnauthorized)
+		return
+	}
+	note, err := h.billing.IssueCreditNote(r.Context(), in.TenantID, in.Amount, in.Currency, in.Reason, in.InvoiceID, p.UserID)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.WriteAs(r.Context(), h.db, in.TenantID, p.UserID, "platform", "billing.credit_note", "credit_note", note.ID,
+		map[string]any{"amount": note.Amount, "reason": note.Reason}, r)
+	httpx.Created(w, r, note)
+}
+
+func (h *Handler) creditNotes(w http.ResponseWriter, r *http.Request) {
+	tenantID := strings.TrimSpace(r.URL.Query().Get("tenant_id"))
+	if tenantID == "" {
+		httpx.Fail(w, r, apperr.InvalidField("tenant_id", "tenant_id is required"))
+		return
+	}
+	notes, err := h.billing.CreditNotes(r.Context(), tenantID, httpx.QueryInt(r.URL.Query(), "limit", 50))
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	balance, _ := h.billing.BillingCreditBalance(r.Context(), tenantID)
+	httpx.OK(w, r, map[string]any{"balance": balance, "credit_notes": notes}, nil)
 }
 
 func (h *Handler) system(w http.ResponseWriter, r *http.Request) {
