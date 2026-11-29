@@ -165,10 +165,34 @@ export function Layout() {
   const notifRef = useRef<HTMLDivElement>(null);
   const createRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const closeTimer = useRef<number | null>(null);
+
+  const cancelMenuClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+
+  const openGroup = (key: string) => {
+    cancelMenuClose();
+    setOpenMenu(key);
+  };
+
+  const scheduleMenuClose = () => {
+    cancelMenuClose();
+    closeTimer.current = window.setTimeout(() => {
+      setOpenMenu(null);
+      closeTimer.current = null;
+    }, 260);
+  };
+
+  useEffect(() => () => cancelMenuClose(), []);
 
   useEffect(() => {
     setMobileNav(false);
     setOpenMenu(null);
+    cancelMenuClose();
     setUserMenu(false);
     setNotifOpen(false);
     setCreateOpen(false);
@@ -188,6 +212,7 @@ export function Layout() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        cancelMenuClose();
         setOpenMenu(null);
         setMobileNav(false);
         setUserMenu(false);
@@ -452,10 +477,10 @@ export function Layout() {
                     className="nav-item"
                     key={group.key}
                     onMouseEnter={() => {
-                      if (window.matchMedia("(min-width: 1200px)").matches) setOpenMenu(group.key);
+                      if (window.matchMedia("(min-width: 1200px)").matches) openGroup(group.key);
                     }}
                     onMouseLeave={() => {
-                      if (window.matchMedia("(min-width: 1200px)").matches) setOpenMenu(null);
+                      if (window.matchMedia("(min-width: 1200px)").matches) scheduleMenuClose();
                     }}
                   >
                     <button
@@ -465,12 +490,18 @@ export function Layout() {
                       }`}
                       aria-haspopup="true"
                       aria-expanded={expanded}
-                      onClick={() => setOpenMenu(expanded ? null : group.key)}
+                      onClick={() => {
+                        cancelMenuClose();
+                        setOpenMenu(expanded ? null : group.key);
+                      }}
                     >
                       <Icon name={group.icon} size={15} />
                       <span>{group.label}</span>
                     </button>
-                    <div className={`dropdown-menu mega-menu has-feature ${expanded ? "show" : ""}`}>
+                    <div
+                      className={`dropdown-menu mega-menu has-feature ${expanded ? "show" : ""}`}
+                      onMouseEnter={cancelMenuClose}
+                    >
                       <div
                         className="mega-grid"
                         style={{ "--mega-cols": group.columns.length } as CSSProperties}

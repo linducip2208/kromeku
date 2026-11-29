@@ -393,6 +393,17 @@ body {
   transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
 }
 
+/* Invisible bridge so the 6px gap between the nav link and the panel does not
+   trigger mouseleave while the pointer travels down. */
+.nav-item > .dropdown-menu::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  height: 9px;
+}
+
 .topbar-nav .dropdown-menu.show,
 .nav-item .dropdown-menu.show {
   opacity: 1;
