@@ -38,6 +38,7 @@ backend/internal/watchlist/handler.go
 backend/internal/extraction/pacing.go           Shopee/Tokopedia host pacing
 backend/internal/database/migrations/0015_unpublish.sql
 backend/internal/database/migrations/0016_watchlist_autosync.sql
+backend/internal/database/migrations/0017_plan_feature_truth.sql
 backend/internal/woocommerce/features_test.go   pricing/variant tests
 backend/internal/connectors/shopee_test.go      Shopee id fixtures
 backend/internal/database/migrations/0013_woocommerce.sql
@@ -55,6 +56,7 @@ web/src/components/Logo.tsx                   shared Kromeku SVG mark
 web/public/favicon.svg                        Kromeku mark (also in PWA/extension PNGs)
 scripts/wan_landing.py                        local Wan generator
 scripts/wan_landing_hires.py                  1024×576 regeneration
+docs/CLAIMS_AUDIT.md                          claim-by-claim truth check
 docs/KROMEKU_*.md, docs/WOOCOMMERCE.md
 ```
 
@@ -109,7 +111,7 @@ README.md                                     identity, migration count, feature
 - New Kromeku logo system: gradient K mark shared by landing, auth, dashboard, legal, favicon, PWA icons and extension icons; all user-facing "Universal Scraper" strings replaced with Kromeku.
 - Dashboard overview now leads with WooCommerce publishing metrics instead of orders/revenue.
 - Navigation reflects the actual product; P&L/POS no longer compete for attention.
-- README and docs now describe the real scope and 16 migrations.
+- README and docs now describe the real scope and 17 migrations.
 
 ## 6. Features intentionally excluded
 

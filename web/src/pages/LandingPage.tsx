@@ -24,12 +24,12 @@ const FEATURES = [
   {
     icon: "platform",
     title: "SaaS Multi-Tenant",
-    text: "Kelola beberapa brand atau klien dengan data yang terisolasi aman.",
+    text: "Satu workspace dengan data terisolasi penuh — tenant, kredensial dan katalog tidak pernah bercampur.",
   },
   {
     icon: "refresh",
-    title: "Auto Sync & Scheduler",
-    text: "Jadwalkan scraping dan sinkronisasi harga/stok sesuai kebutuhan.",
+    title: "Auto Sync & Monitoring",
+    text: "Harga dan stok produk yang sudah terpetakan diteruskan otomatis; watchlist memeriksa perubahan secara berkala.",
   },
   {
     icon: "analytics",
@@ -39,7 +39,7 @@ const FEATURES = [
   {
     icon: "jobs",
     title: "Performa Tinggi",
-    text: "Queue durable, retry dan worker pool untuk katalog besar.",
+    text: "Queue durable, retry dengan backoff dan worker pool untuk beban katalog harian.",
   },
   {
     icon: "users",
@@ -74,8 +74,9 @@ const FAQ = [
   { q: "Sumber mana yang didukung?", a: "Shopee, Tokopedia, Shopify, WooCommerce, WordPress, halaman produk publik generik dan selector custom per domain. Halaman yang dirender JavaScript sebaiknya diambil lewat Chrome extension." },
   { q: "Apakah mengambil data privat?", a: "Tidak. Kromeku hanya membaca halaman produk publik yang Anda pilih. Tidak ada bypass login, paywall, CAPTCHA atau anti-bot." },
   { q: "Bagaimana cara publish ke WooCommerce?", a: "Hubungkan toko dengan consumer key/secret REST API. Kromeku membuat produk simple atau variable, memperbarui produk yang sudah terpetakan, dan mencatat error untuk di-retry." },
+  { q: "Apakah produk baru otomatis terbit?", a: "Tidak. Auto-sync hanya memperbarui harga dan stok produk yang sudah dipetakan. Produk baru tetap melewati review dan publish yang Anda picu sendiri." },
   { q: "Bisa untuk beberapa toko?", a: "Ya. Setiap tenant bisa menghubungkan beberapa toko WooCommerce sesuai plan, dengan kategori dan aturan harga per toko." },
-  { q: "Apakah bisa di-self-host?", a: "Ya. Backend Go + MySQL dan dashboard statis, tersedia dalam satu binary." },
+  { q: "Apakah bisa di-self-host?", a: "Ya. Backend Go + MySQL, dashboard statis yang disajikan API, plus Dockerfile dan Docker Compose. Anda tetap perlu menyiapkan MySQL dan secret produksi sendiri." },
   { q: "Apa yang terjadi setelah trial?", a: "Workspace turun ke plan Free. Data tidak dihapus dan bisa di-upgrade kapan saja." },
 ];
 
@@ -229,7 +230,7 @@ export function LandingPage() {
             <div className="lp-hero-copy">
               <span className="lp-eyebrow">Marketplace → WooCommerce</span>
               <h1>
-                Scrape Produk dari <span>Marketplace &amp; Website</span> dan Publish ke <span>WooCommerce</span> Secara Otomatis
+                Scrape Produk dari <span>Marketplace &amp; Website</span> dan Publish ke <span>WooCommerce</span> Tanpa Copy-Paste
               </h1>
               <p className="lp-lead">
                 Kromeku adalah solusi lengkap untuk mengambil produk dari Shopee, Tokopedia, Shopify, WordPress dan
@@ -240,7 +241,7 @@ export function LandingPage() {
                   Mulai Gratis 14 Hari <Icon name="arrow" size={16} />
                 </Link>
                 <a href="#workflow" className="lp-btn lp-btn-ghost lp-btn-lg">
-                  <Icon name="play" size={15} /> Lihat Demo
+                  <Icon name="play" size={15} /> Lihat Cara Kerja
                 </a>
               </div>
               <ul className="lp-hero-points">

@@ -13,6 +13,8 @@ ERP/POS modules are out of scope and stay hidden.
 
 ## Next
 
+- [ ] Enforce plan gating for `api_access` and `image_mirroring` (both exist but
+      are currently available on every plan; `HasFeature` has no callers).
 - [ ] WooCommerce product payload: weight, dimensions, tags, custom attributes.
 - [ ] Verify uploaded image attachments by ID before marking a publish as done.
 - [ ] Live end-to-end verification against one real WooCommerce store.

@@ -9,7 +9,7 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Feature | Status | Evidence / gap |
 |---|---|---|
 | Go 100% backend, no ORM | CV | `go build ./...`, 89 Go files |
-| MySQL schema + migrations | CV | 16 migrations; fresh DB created by integration TestMain |
+| MySQL schema + migrations | CV | 17 migrations; fresh DB created by integration TestMain |
 | Tenant isolation (queries + middleware) | CV | Sunset isolation tests + new WooCommerce isolation test |
 | RBAC (owner/admin/member/viewer) | CV | middleware + role tests |
 | API keys with method-aware scopes | CV | existing tests |

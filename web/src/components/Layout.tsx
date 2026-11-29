@@ -128,9 +128,9 @@ const MENU: MenuGroup[] = [
       {
         title: "Scheduling",
         items: [
-          { to: "/jobs", label: "Scheduled scraping", icon: "jobs", hint: "Cron and intervals" },
+          { to: "/jobs", label: "Scraping jobs", icon: "jobs", hint: "Queue, retries and worker pool" },
           { to: "/watchlist", label: "Price monitoring", icon: "history", hint: "Watchlist alerts" },
-          { to: "/woocommerce?tab=stores", label: "Auto publishing", icon: "refresh", hint: "Changed-only sync" },
+          { to: "/woocommerce?tab=stores", label: "Auto-sync", icon: "refresh", hint: "Mapped products only" },
         ],
       },
       {
@@ -166,7 +166,7 @@ const MENU: MenuGroup[] = [
         title: "Access",
         items: [
           { to: "/api-keys", label: "API keys", icon: "api", hint: "Scoped credentials" },
-          { to: "/integrations", label: "Integrations", icon: "integrations", hint: "Webhooks and hooks" },
+          { to: "/settings", label: "Audit log", icon: "history", hint: "Workspace change history" },
           { to: "/settings", label: "Settings", icon: "settings", hint: "Organization profile" },
         ],
       },

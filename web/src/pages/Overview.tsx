@@ -362,7 +362,7 @@ export function OverviewPage() {
           <ul>
             <li><Icon name="check" size={12} /> Multi-store publishing</li>
             <li><Icon name="check" size={12} /> Riwayat harga &amp; stok</li>
-            <li><Icon name="check" size={12} /> Priority queue</li>
+            <li><Icon name="check" size={12} /> Auto-sync harga &amp; stok</li>
           </ul>
         </section>
       </div>
@@ -371,7 +371,7 @@ export function OverviewPage() {
         <span className="dash-security-icon"><Icon name="platform" size={20} /></span>
         <div>
           <strong>Keamanan Data Terjamin</strong>
-          <p>Data Anda dienkripsi dan terisolasi per workspace dengan akses berbasis peran.</p>
+          <p>Kredensial toko dienkripsi (AES-256-GCM), data terisolasi per workspace, dan akses diatur per peran.</p>
         </div>
         <Link className="btn btn-ghost btn-sm" to="/settings">Buka pengaturan <Icon name="arrow" size={13} /></Link>
       </section>

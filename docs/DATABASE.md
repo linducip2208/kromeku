@@ -24,6 +24,7 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 | `0014_pricing_variants.sql` | store price markup/rounding, remote_variation_map, product_price_history, adapter_health |
 | `0015_unpublish.sql` | `unpublished` status for WooCommerce product mappings |
 | `0016_watchlist_autosync.sql` | woocommerce_stores.auto_sync, product_watches |
+| `0017_plan_feature_truth.sql` | plan features: replace unimplemented `sso`/`scheduled_sync` with real `auto_sync` |
 
 ## 2. Entity groups
 

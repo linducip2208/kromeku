@@ -62,7 +62,7 @@ Handlers never trust client tenant IDs: the tenant comes from the authenticated 
 
 Jobs are durable rows with `run_at`, `attempts`, `max_attempts`, idempotency keys, locking and dead-letter state. Retries use exponential backoff. No unbounded goroutines: the worker starts `WORKER_COUNT` consumers.
 
-## 3. Data model (WooCommerce additions, migrations 0013–0016)
+## 3. Data model (WooCommerce additions, migrations 0013-0017)
 
 ```
 woocommerce_stores
