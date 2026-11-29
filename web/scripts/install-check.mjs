@@ -1,0 +1,15 @@
+﻿import { chromium } from "playwright-core";
+const b = await chromium.launch({ executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", headless: true });
+const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+const errs = [];
+p.on("pageerror", (e) => errs.push(e.message));
+await p.goto("http://localhost:8090/install", { waitUntil: "networkidle" });
+await p.waitForTimeout(700);
+const text = await p.locator("body").innerText();
+if (!text.includes("Download ZIP")) throw new Error("download button missing: " + text.slice(0, 300));
+const href = await p.getByRole("link", { name: /Download ZIP/ }).getAttribute("href");
+if (!href?.includes("/api/v1/release/extension.zip")) throw new Error("wrong download href: " + href);
+await p.screenshot({ path: "install-page.png", fullPage: true });
+await b.close();
+if (errs.length) throw new Error(errs.join(" | "));
+console.log("install page ok, href =", href);

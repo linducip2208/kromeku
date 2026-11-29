@@ -1,0 +1,626 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { api } from "../lib/api";
+import { fmtDate, timeAgo } from "../lib/format";
+import type { NotificationItem } from "../lib/types";
+import { useAuth } from "../context/AuthContext";
+import { Badge, Button, Icon } from "./ui";
+
+interface MenuItem {
+  to: string;
+  label: string;
+  icon: string;
+  hint: string;
+}
+
+interface MenuColumn {
+  title: string;
+  items: MenuItem[];
+}
+
+interface MenuGroup {
+  key: string;
+  label: string;
+  icon: string;
+  columns: MenuColumn[];
+  feature: { to: string; title: string; text: string; cta: string; icon: string };
+}
+
+
+const MENU: MenuGroup[] = [
+  {
+    key: "catalog",
+    label: "Catalog",
+    icon: "products",
+    columns: [
+      {
+        title: "Catalog",
+        items: [
+          { to: "/products", label: "Products", icon: "products", hint: "Normalized catalog" },
+          { to: "/sources", label: "Sources", icon: "sources", hint: "Stores and selectors" },
+          { to: "/connectors", label: "Connectors", icon: "connectors", hint: "Supported platforms" },
+        ],
+      },
+      {
+        title: "Extraction",
+        items: [
+          { to: "/jobs", label: "Extraction jobs", icon: "jobs", hint: "Queue and retries" },
+          { to: "/history", label: "History", icon: "history", hint: "Past sessions" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/products",
+      title: "Add or import a product",
+      text: "Start from a URL, the browser extension, CSV or JSON. Deduplication runs on every insert.",
+      cta: "Open catalog",
+      icon: "plus",
+    },
+  },
+  {
+    key: "commerce",
+    label: "Commerce",
+    icon: "orders",
+    columns: [
+      {
+        title: "Selling",
+        items: [
+          { to: "/orders", label: "Orders", icon: "orders", hint: "Stock-aware orders" },
+          { to: "/sales", label: "Sales", icon: "sales", hint: "Recorded revenue" },
+        ],
+      },
+      {
+        title: "Operations",
+        items: [
+          { to: "/stores", label: "Stores", icon: "stores", hint: "Sales channels" },
+          { to: "/purchases", label: "Purchases", icon: "purchases", hint: "Supplier costs" },
+          { to: "/inventory", label: "Inventory", icon: "inventory", hint: "Stock movements" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/orders",
+      title: "Record an order",
+      text: "Deduct stock automatically and keep profit reporting in sync with every sale.",
+      cta: "Open orders",
+      icon: "orders",
+    },
+  },
+  {
+    key: "data",
+    label: "Data",
+    icon: "analytics",
+    columns: [
+      {
+        title: "Pipeline",
+        items: [
+          { to: "/imports", label: "Imports", icon: "imports", hint: "CSV and JSON" },
+          { to: "/exports", label: "Exports", icon: "exports", hint: "Downloadable data" },
+        ],
+      },
+      {
+        title: "Insights",
+        items: [
+          { to: "/analytics", label: "Analytics", icon: "analytics", hint: "Catalog and prices" },
+          { to: "/pnl", label: "Profit & loss", icon: "pnl", hint: "Revenue vs cost" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/analytics",
+      title: "See what is working",
+      text: "Aggregates come from real rows in your workspace, not from client-side counters.",
+      cta: "Open analytics",
+      icon: "analytics",
+    },
+  },
+  {
+    key: "settings",
+    label: "Workspace",
+    icon: "settings",
+    columns: [
+      {
+        title: "Platform",
+        items: [
+          { to: "/integrations", label: "Integrations", icon: "integrations", hint: "POS and channels" },
+          { to: "/api-keys", label: "API keys", icon: "api", hint: "Scoped credentials" },
+          { to: "/billing", label: "Subscription", icon: "billing", hint: "Plan and usage" },
+        ],
+      },
+      {
+        title: "Admin",
+        items: [
+          { to: "/users", label: "Users", icon: "users", hint: "Roles and invites" },
+          { to: "/extension", label: "Chrome extension", icon: "extension", hint: "Devices and install" },
+          { to: "/install", label: "Install extension", icon: "imports", hint: "Download ZIP and setup" },
+          { to: "/settings", label: "Settings", icon: "settings", hint: "Organization" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/extension",
+      title: "Connect the extension",
+      text: "Install the MV3 client and issue a scoped, revocable device token per browser.",
+      cta: "Open extension",
+      icon: "extension",
+    },
+  },
+];
+
+export function Layout() {
+  const { user, tenant, entitlements, logout, isPlatformAdmin } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [mobileNav, setMobileNav] = useState(false);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [userMenu, setUserMenu] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyState, setVerifyState] = useState<{ message: string; link?: string } | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [search, setSearch] = useState("");
+  const navRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
+  const createRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setMobileNav(false);
+    setOpenMenu(null);
+    setUserMenu(false);
+    setNotifOpen(false);
+    setCreateOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handler = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (menuRef.current && !menuRef.current.contains(target)) setUserMenu(false);
+      if (notifRef.current && !notifRef.current.contains(target)) setNotifOpen(false);
+      if (createRef.current && !createRef.current.contains(target)) setCreateOpen(false);
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileNav(false);
+        setUserMenu(false);
+        setNotifOpen(false);
+        setCreateOpen(false);
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handler);
+    return () => document.removeEventListener("keydown", handler);
+  }, []);
+
+  const loadNotifications = () => {
+    api
+      .get<{ notifications: NotificationItem[]; unread_count: number }>("/notifications?per_page=6")
+      .then((res) => {
+        setNotifications(res.data.notifications ?? []);
+        setUnread(res.data.unread_count ?? 0);
+      })
+      .catch(() => undefined);
+  };
+
+  useEffect(() => {
+    loadNotifications();
+    const timer = window.setInterval(loadNotifications, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const initials = (user?.name ?? "U")
+    .split(" ")
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const trialDaysLeft =
+    entitlements?.status === "trialing" && entitlements.trial_ends_at
+      ? Math.ceil((new Date(entitlements.trial_ends_at).getTime() - Date.now()) / 86_400_000)
+      : null;
+
+  const canCreate = !!user && user.role !== "viewer";
+  const groupActive = (group: MenuGroup) =>
+    group.columns.some((column) =>
+      column.items.some(
+        (item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`),
+      ),
+    );
+
+  const closeMenus = () => {
+    setOpenMenu(null);
+    setMobileNav(false);
+  };
+
+  return (
+    <div>
+      <header className="app-topbar">
+        <div className="app-container topbar-main">
+          <button
+            className="topbar-icon-btn nav-burger"
+            type="button"
+            aria-label="Toggle navigation"
+            aria-expanded={mobileNav}
+            onClick={() => {
+              const next = !mobileNav;
+              setMobileNav(next);
+              if (next) setOpenMenu(null);
+            }}
+          >
+            <Icon name={mobileNav ? "close" : "menu"} size={18} />
+          </button>
+
+          <Link to="/overview" className="topbar-brand" aria-label="Universal Scraper dashboard">
+            <span className="brand-mark">US</span>
+            <span className="brand-text">
+              <span className="brand-name">Universal Scraper</span>
+              <span className="brand-sub">{tenant?.name ?? "Commerce platform"}</span>
+            </span>
+          </Link>
+
+          <span className="topbar-divider" aria-hidden="true" />
+
+          <form
+            className="topbar-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (search.trim()) {
+                navigate(`/products?q=${encodeURIComponent(search.trim())}`);
+                setSearch("");
+              }
+            }}
+          >
+            <Icon name="search" size={15} />
+            <input
+              ref={searchRef}
+              type="search"
+              placeholder="Search products, SKU or URL"
+              aria-label="Search products"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            <kbd>Ctrl K</kbd>
+          </form>
+
+          <div className="topbar-actions">
+            {canCreate && (
+              <div ref={createRef} style={{ position: "relative" }}>
+                <button
+                  className="btn-quick"
+                  type="button"
+                  onClick={() => setCreateOpen((v) => !v)}
+                  aria-expanded={createOpen}
+                >
+                  <Icon name="plus" size={14} /> <span>New</span>
+                </button>
+                {createOpen && (
+                  <div className="dropdown" style={{ top: 44 }}>
+                    <div className="dropdown-head">
+                      <strong>Create</strong>
+                      <p className="muted tiny">Start from a record or a URL</p>
+                    </div>
+                    {[
+                      { to: "/products", icon: "products", label: "Product" },
+                      { to: "/orders", icon: "orders", label: "Order" },
+                      { to: "/sources", icon: "sources", label: "Source" },
+                      { to: "/imports", icon: "imports", label: "Import file" },
+                    ].map((item) => (
+                      <button
+                        key={item.to}
+                        className="dropdown-item"
+                        onClick={() => {
+                          setCreateOpen(false);
+                          navigate(item.to);
+                        }}
+                      >
+                        <Icon name={item.icon} size={15} /> {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div ref={notifRef} style={{ position: "relative" }}>
+              <button
+                className="topbar-icon-btn"
+                type="button"
+                aria-label="Notifications"
+                onClick={() => {
+                  setNotifOpen((v) => !v);
+                  loadNotifications();
+                }}
+              >
+                <Icon name="bell" size={17} />
+                {unread > 0 && <span className="icon-dot" />}
+              </button>
+              {notifOpen && (
+                <div className="dropdown" style={{ width: 320 }}>
+                  <div className="dropdown-head row-between">
+                    <strong>
+                      Notifications {unread > 0 && <Badge tone="accent">{unread} new</Badge>}
+                    </strong>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        void api.post("/notifications/read-all").then(() => loadNotifications());
+                      }}
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+                  <div className="dropdown-scroll">
+                    {notifications.length === 0 && (
+                      <p className="muted small" style={{ padding: 12 }}>
+                        You are all caught up.
+                      </p>
+                    )}
+                    {notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        className={`notif-item ${n.read_at ? "" : "unread"}`}
+                        onClick={() => {
+                          void api.post(`/notifications/${n.id}/read`).then(() => loadNotifications());
+                        }}
+                      >
+                        <strong>{n.title}</strong>
+                        {n.body && <p>{n.body}</p>}
+                        <p className="tiny">{timeAgo(n.created_at)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div ref={menuRef} style={{ position: "relative" }}>
+              <button
+                className="profile-trigger"
+                type="button"
+                onClick={() => setUserMenu((v) => !v)}
+                aria-expanded={userMenu}
+              >
+                <span className="profile-avatar">{initials}</span>
+                <span className="profile-name">
+                  {user?.name}
+                  <small>{entitlements?.plan_name ?? user?.role}</small>
+                </span>
+              </button>
+              {userMenu && (
+                <div className="dropdown">
+                  <div className="dropdown-head">
+                    <strong>{tenant?.name}</strong>
+                    <p className="muted tiny">
+                      {entitlements?.plan_name} · {entitlements?.status}
+                    </p>
+                  </div>
+                  <button className="dropdown-item" onClick={() => navigate("/settings")}>
+                    <Icon name="settings" size={15} /> Workspace settings
+                  </button>
+                  <button className="dropdown-item" onClick={() => navigate("/users")}>
+                    <Icon name="users" size={15} /> Team members
+                  </button>
+                  <button className="dropdown-item" onClick={() => navigate("/billing")}>
+                    <Icon name="billing" size={15} /> Billing &amp; usage
+                  </button>
+                  <div className="divider" />
+                  <button
+                    className="dropdown-item"
+                    onClick={() => {
+                      void logout().then(() => navigate("/login"));
+                    }}
+                  >
+                    <Icon name="logout" size={15} /> Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <nav className={`topbar-nav ${mobileNav ? "open" : ""}`} ref={navRef} aria-label="Main navigation">
+          <div className="app-container">
+            <ul className="nav-menu">
+              <li className="nav-item">
+                <NavLink
+                  to="/overview"
+                  className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+                  onClick={closeMenus}
+                >
+                  <Icon name="overview" size={15} />
+                  <span>Overview</span>
+                </NavLink>
+              </li>
+
+              {MENU.map((group) => {
+                const expanded = openMenu === group.key;
+                return (
+                  <li
+                    className="nav-item"
+                    key={group.key}
+                    onMouseEnter={() => {
+                      if (window.matchMedia("(min-width: 1200px)").matches) setOpenMenu(group.key);
+                    }}
+                    onMouseLeave={() => {
+                      if (window.matchMedia("(min-width: 1200px)").matches) setOpenMenu(null);
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={`nav-link dropdown-toggle ${expanded ? "show" : ""} ${
+                        groupActive(group) ? "active" : ""
+                      }`}
+                      aria-haspopup="true"
+                      aria-expanded={expanded}
+                      onClick={() => setOpenMenu(expanded ? null : group.key)}
+                    >
+                      <Icon name={group.icon} size={15} />
+                      <span>{group.label}</span>
+                    </button>
+                    <div className={`dropdown-menu mega-menu has-feature ${expanded ? "show" : ""}`}>
+                      <div
+                        className="mega-grid"
+                        style={{ "--mega-cols": group.columns.length } as CSSProperties}
+                      >
+                        {group.columns.map((column) => (
+                          <div className="mega-col" key={column.title}>
+                            <div className="mega-title">{column.title}</div>
+                            {column.items.map((item) => (
+                              <Link className="mega-link" key={item.to} to={item.to} onClick={closeMenus}>
+                                <span className="mega-icon">
+                                  <Icon name={item.icon} size={15} />
+                                </span>
+                                <span className="mega-text">
+                                  <strong>{item.label}</strong>
+                                  <span>{item.hint}</span>
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        ))}
+                        <Link className="mega-feature" to={group.feature.to} onClick={closeMenus}>
+                          <span className="mega-feature-icon">
+                            <Icon name={group.feature.icon} size={16} />
+                          </span>
+                          <span className="mega-feature-title">{group.feature.title}</span>
+                          <span className="mega-feature-text">{group.feature.text}</span>
+                          <span className="mega-feature-cta">{group.feature.cta} →</span>
+                        </Link>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+
+              {isPlatformAdmin && (
+                <li className="nav-item">
+                  <NavLink
+                    to="/platform"
+                    className={({ isActive }) => `nav-link ${isActive ? "active" : ""}`}
+                    onClick={closeMenus}
+                  >
+                    <Icon name="platform" size={15} />
+                    <span>Platform</span>
+                  </NavLink>
+                </li>
+              )}
+            </ul>
+          </div>
+        </nav>
+      </header>
+
+      <main className="app-main">
+        <div className="app-container">
+          {tenant && tenant.onboarding_step !== "completed" && location.pathname !== "/onboarding" && (
+            <div className="banner">
+              <Icon name="check" size={17} />
+              <span>
+                Finish workspace setup to unlock the full workflow — connect a source, install the extension and import your
+                first products.
+              </span>
+              <div className="banner-action">
+                <Button size="sm" variant="primary" onClick={() => navigate("/onboarding")}>
+                  Continue setup
+                </Button>
+              </div>
+            </div>
+          )}
+          {user && user.email_verified === false && (
+            <div className="banner warning">
+              <Icon name="alert" size={17} />
+              <span>
+                {verifyState?.message ??
+                  `Confirm ${user.email} so we can send password resets and billing notices.`}
+                {verifyState?.link && (
+                  <>
+                    {" "}
+                    <a href={verifyState.link} target="_blank" rel="noreferrer">
+                      Open verification link
+                    </a>
+                  </>
+                )}
+              </span>
+              <div className="banner-action">
+                <Button
+                  size="sm"
+                  loading={verifyBusy}
+                  onClick={async () => {
+                    setVerifyBusy(true);
+                    try {
+                      const res = await api.resendVerification();
+                      setVerifyState({
+                        message: res.data.email_sent
+                          ? "Verification email sent. Check your inbox."
+                          : "Email delivery is not configured on this instance. Use the link or ask your administrator.",
+                        link: res.data.verify_url,
+                      });
+                    } catch {
+                      setVerifyState({ message: "Could not send the verification email. Try again later." });
+                    } finally {
+                      setVerifyBusy(false);
+                    }
+                  }}
+                >
+                  Resend verification
+                </Button>
+              </div>
+            </div>
+          )}
+          {entitlements?.status === "expired" && (
+            <div className="banner danger">
+              <Icon name="alert" size={17} />
+              <span>Your subscription expired. Write operations are paused until you renew or switch to the Free plan.</span>
+              <div className="banner-action">
+                <Button size="sm" variant="primary" onClick={() => navigate("/billing")}>
+                  Resolve billing
+                </Button>
+              </div>
+            </div>
+          )}
+          {entitlements?.status === "past_due" && (
+            <div className="banner warning">
+              <Icon name="alert" size={17} />
+              <span>
+                Renewal payment is outstanding. Grace period ends {fmtDate(entitlements.grace_ends_at)}.
+              </span>
+              <div className="banner-action">
+                <Button size="sm" onClick={() => navigate("/billing")}>
+                  View invoice
+                </Button>
+              </div>
+            </div>
+          )}
+          {trialDaysLeft !== null && trialDaysLeft <= 3 && trialDaysLeft >= 0 && (
+            <div className="banner warning">
+              <Icon name="alert" size={17} />
+              <span>
+                {trialDaysLeft === 0 ? "Your trial ends today." : `Your trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"}.`}{" "}
+                Keep your paid limits by choosing a plan.
+              </span>
+              <div className="banner-action">
+                <Button size="sm" onClick={() => navigate("/billing")}>
+                  Choose a plan
+                </Button>
+              </div>
+            </div>
+          )}
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  );
+}

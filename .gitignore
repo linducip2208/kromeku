@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build output
+web/dist/
+extension/dist/
+backend/bin/
+*.exe
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.docker.example
+!**/.env.example
+
+# Runtime data
+backend/storage/
+storage/
+*.log
+
+# Generated verification screenshots
+web/ui-*.png
+web/shell*.png
+web/install-page.png
+web/ui-legal-configured.png
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+# Build caches
+*.tsbuildinfo

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Universal Scraper — Settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <div class="brand">
+          <div class="logo">US</div>
+          <div>
+            <h1>Universal Scraper</h1>
+            <p class="muted">Chrome extension settings and workspace connection</p>
+          </div>
+        </div>
+        <span id="version" class="pill">v1.0.0</span>
+      </header>
+
+      <div class="grid">
+        <section class="card">
+          <h2>Connection</h2>
+          <form id="login-form" class="stack">
+            <label class="field">
+              <span>API base URL</span>
+              <input id="base-url" type="url" placeholder="https://scraper.example.com" required />
+              <small class="muted">The URL of your Go API, without /api/v1.</small>
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>Email</span>
+                <input id="email" type="email" autocomplete="username" required />
+              </label>
+              <label class="field">
+                <span>Password</span>
+                <input id="password" type="password" autocomplete="current-password" required />
+              </label>
+            </div>
+            <label class="field">
+              <span>Device label</span>
+              <input id="device-label" type="text" maxlength="120" />
+            </label>
+            <label class="field">
+              <span>2FA code (if enabled)</span>
+              <input id="login-totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
+            </label>
+            <p id="login-error" class="error" hidden></p>
+            <div class="btn-row">
+              <button id="login-btn" class="btn primary" type="submit">Connect workspace</button>
+              <button id="refresh-btn" class="btn ghost" type="button">Refresh status</button>
+              <button id="logout-btn" class="btn danger" type="button" hidden>Sign out</button>
+            </div>
+          </form>
+          <div id="connection" class="connection" hidden>
+            <div class="kv"><span>Workspace</span><strong id="ws-name">—</strong></div>
+            <div class="kv"><span>Signed in as</span><strong id="ws-user">—</strong></div>
+            <div class="kv"><span>Plan</span><strong id="ws-plan">—</strong></div>
+            <div class="kv"><span>Credits</span><strong id="ws-credits">—</strong></div>
+            <div class="kv"><span>Token expires</span><strong id="ws-expires">—</strong></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Extraction defaults</h2>
+          <div class="stack">
+            <label class="checkline">
+              <input id="auto-scroll" type="checkbox" />
+              <span>Auto-scroll listing pages to load more products</span>
+            </label>
+            <label class="field">
+              <span>Preferred submission mode</span>
+              <select id="submit-mode">
+                <option value="direct">Send extracted data directly</option>
+                <option value="queue">Queue URLs for backend extraction</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Default source</span>
+              <select id="default-source">
+                <option value="">No default source</option>
+              </select>
+              <small class="muted">Sources are managed in the dashboard under Sources.</small>
+            </label>
+            <button id="save-settings" class="btn primary" type="button">Save settings</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Workspace sources</h2>
+          <div id="sources" class="list muted small">Sign in to load sources.</div>
+          <h3>Connectors available</h3>
+          <div id="connectors" class="list muted small">Sign in to load connectors.</div>
+        </section>
+
+        <section class="card">
+          <h2>Custom website rules</h2>
+          <p class="muted small">
+            Provide CSS selector rules for sites that are not covered by a built-in adapter. Rules are
+            matched by hostname before built-in adapters.
+          </p>
+          <textarea id="custom-rules" rows="10" spellcheck="false" placeholder='[
+  {
+    "hosts": ["shop.example.com"],
+    "selectors": {
+      "title": ["h1.product-title"],
+      "price": [".product-price"],
+      "images": [".gallery img"]
+    }
+  }
+]'></textarea>
+          <div class="btn-row">
+            <button id="save-rules" class="btn primary" type="button">Save rules</button>
+            <button id="format-rules" class="btn ghost" type="button">Validate & format</button>
+          </div>
+          <p id="rules-error" class="error" hidden></p>
+        </section>
+
+        <section class="card">
+          <h2>Active extension sessions</h2>
+          <p class="muted small">
+            Each browser installation holds one revocable token. Revoke any session you no longer trust.
+          </p>
+          <div id="tokens" class="list muted small">Sign in to list sessions.</div>
+          <button id="refresh-tokens" class="btn ghost" type="button">Refresh sessions</button>
+        </section>
+
+        <section class="card">
+          <h2>Local data</h2>
+          <p class="muted small">
+            Pending tasks, submission history and the extension token live in
+            <code>chrome.storage.local</code>. Server-side data is unaffected by clearing local data.
+          </p>
+          <div class="btn-row">
+            <button id="clear-queue" class="btn ghost" type="button">Clear pending queue</button>
+            <button id="clear-history" class="btn ghost" type="button">Clear local history</button>
+            <button id="clear-all" class="btn danger" type="button">Remove all local data</button>
+          </div>
+          <p id="data-status" class="muted small"></p>
+        </section>
+      </div>
+
+      <footer class="footer muted small">
+        Universal Scraper extension · Private product data stays in your workspace · No credentials are
+        embedded in this extension.
+      </footer>
+      <p id="toast" class="toast" hidden></p>
+    </div>
+    <script src="options.js"></script>
+  </body>
+</html>

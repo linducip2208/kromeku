@@ -1,0 +1,465 @@
+# API Reference (v1)
+
+Base path: `/api/v1`  
+Content type: `application/json`  
+Authentication: `Authorization: Bearer <token>`  
+Health: `GET /healthz`, `GET /readyz` (outside `/api/v1`)
+
+## 1. Conventions
+
+### Success envelope
+
+```json
+{
+  "data": {},
+  "meta": {
+    "request_id": "3ccaf7b76f661f8290dfd186",
+    "pagination": { "page": 1, "per_page": 25, "total": 42, "total_pages": 2 }
+  }
+}
+```
+
+### Error envelope
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "One or more fields are invalid",
+    "details": { "price": "must be zero or positive" },
+    "request_id": "…"
+  }
+}
+```
+
+Common codes: `unauthorized`, `invalid_credentials`, `forbidden`, `insufficient_scope`,
+`user_session_required`, `tenant_suspended`, `not_found`, `validation_error`,
+`invalid_json`, `conflict`, `quota_exceeded`, `insufficient_credits`,
+`rate_limited`, `subscription_inactive`, `payload_too_large`, `blocked_target`,
+`requires_browser`, `no_product_data`, `amount_mismatch`, `invalid_signature`,
+`internal_error`.
+
+### Pagination, filtering, sorting
+
+- `page` (1-based), `per_page` (1–100, default 25).
+- Products: `q`, `source_id`, `category_id`, `brand_id`, `seller_id`, `status`,
+  `stock_status`, `connector`, `min_price`, `max_price`, `min_quality`,
+  `sort` (`created_at|updated_at|title|price|quality_score|last_synced_at|stock`),
+  `order` (`asc|desc`), `include_deleted`.
+- Every list is tenant-scoped.
+
+### Idempotency
+
+Send `Idempotency-Key: <unique>` on mutating requests. The first 2xx response is replayed for 24 h for the same tenant/method/path. Reusing a key with a different body returns `409 idempotency_key_reused`.
+
+### Rate limits
+
+Per-IP token bucket plus the plan's `api_rate_limit` per tenant (burst ≈ 3×). Exceeding returns `429` with `Retry-After`.
+
+### Request tracing
+
+`X-Request-ID` is echoed and included in logs and error bodies. Clients may supply their own (≤64 chars).
+
+## 2. Authentication types
+
+| Token | Header | Issued by | Notes |
+|---|---|---|---|
+| Access JWT | `Bearer eyJ…` | `/auth/login`, `/auth/register`, `/auth/refresh`, `/auth/accept-invite` | 20 min; role-derived scopes |
+| API key | `Bearer usk_…` | `POST /api-keys` | explicit scopes; optional expiry |
+| Extension token | `Bearer usext_…` | `POST /extension/sessions` | per-device, role-derived scopes |
+
+Endpoint scope requirements are enforced by method: `GET` requires the `:read` scope, mutations require the `:write` scope. `*` (owner/admin) passes all. Account, billing, user, settings, API-key and audit endpoints require an interactive **user** session; machine credentials are rejected even with broad scopes.
+
+| Scope | Grants |
+|---|---|
+| `products:read` / `products:write` | products, categories, brands, sellers |
+| `extractions:read` / `extractions:write` | extraction, sessions, jobs |
+| `sources:read` / `sources:write` | sources, connectors |
+| `commerce:read` / `commerce:write` | stores, orders, purchases, sales, inventory, expenses, POS, P&L |
+| `imports:read` / `imports:write` | import endpoints |
+| `exports:read` / `exports:write` | export endpoints |
+| `analytics:read` | analytics |
+| `extension:heartbeat` | extension context/session endpoints |
+
+## 3. Authentication
+
+### `POST /auth/register` — public
+
+```json
+{
+  "organization_name": "Acme Commerce",
+  "name": "Ayu Pratama",
+  "email": "ayu@acme.test",
+  "password": "StrongPassword123",
+  "timezone": "Asia/Jakarta"
+}
+```
+
+Returns `Session` (access + refresh + user + tenant + entitlements), 201. Creates a Pro trial and 2,000 credits.
+
+### `POST /auth/login` — public
+
+```json
+{ "email": "ayu@acme.test", "password": "StrongPassword123", "totp_code": "123456" }
+```
+
+Returns `Session`. `totp_code` is required only when the account has 2FA enabled. Errors: `401 invalid_credentials`, `401 totp_required`, `401 invalid_totp`, `403 account_disabled|tenant_suspended`.
+
+### `GET /auth/dev-credentials` — public, development only
+
+Returns the bootstrap platform-admin email/password **only when** `APP_ENV!=production` and `SHOW_DEV_CREDENTIALS=true`. In production it is always 404. Used by the login screen's development card.
+
+### `GET /legal` — public
+Returns the operator identity rendered on `/terms` and `/privacy`:
+
+```json
+{
+  "product_name": "Universal Scraper",
+  "entity_name": "PT Example Commerce",
+  "address": "Jl. Example 1, Jakarta",
+  "contact_email": "legal@example.com",
+  "jurisdiction": "Indonesia",
+  "retention_days": 30
+}
+```
+
+Configured with `LEGAL_ENTITY_NAME`, `LEGAL_ENTITY_ADDRESS`, `LEGAL_CONTACT_EMAIL`, `LEGAL_JURISDICTION`, `LEGAL_RETENTION_DAYS`. Empty values render visible placeholders in the dashboard, so a missing configuration is never shown as a legal entity. The endpoint contains no tenant data.
+
+### `GET /release/extension` — public
+
+Metadata for the install page:
+
+```json
+{
+  "version": "1.0.0",
+  "available": true,
+  "size": 44760,
+  "sha256": "4310bc7b…",
+  "download_url": "/api/v1/release/extension.zip",
+  "store_url": "",
+  "repo_url": "https://github.com/linducip2208/kromeku"
+}
+```
+
+`available` is false and the download returns 404 when `EXTENSION_ZIP_PATH` is missing. `store_url` is empty until `CHROME_STORE_URL` is configured.
+
+### `GET /release/extension.zip` — public
+
+Serves the built extension package as `application/zip` with `X-Content-SHA256`, `Content-Disposition` and 404 when the artifact is absent. `HEAD` is supported.
+
+### `POST /auth/refresh` — public
+
+```json
+{ "refresh_token": "rt_…" }
+```
+
+Rotates the refresh token and returns a new `Session`. Old tokens are revoked.
+
+### `POST /auth/logout` — user
+
+Body optional `{ "refresh_token": "rt_…" }`. With a valid body revokes that token; without it revokes all of the user's refresh tokens. Returns 204.
+
+### `GET /auth/me` — user
+
+Returns `{ session: { user, tenant, entitlements }, usage }`.
+
+### `PATCH /auth/me` — user
+
+`{ "name": "New Name" }` → updated public user.
+
+### `POST /auth/password` — user
+
+`{ "current_password": "…", "new_password": "…" }` → 204. Revokes all refresh tokens.
+
+### Account recovery — public
+
+| Method | Path | Body | Description |
+|---|---|---|---|
+| POST | `/auth/forgot-password` | `{ "email" }` | Always 200 with the same message; 5 requests/minute per IP. Outside production the response also contains `reset_url`. |
+| POST | `/auth/reset-password` | `{ "token", "new_password" }` | Single-use, 30-minute token. Updates the password and revokes **all** refresh tokens and extension tokens for that user. |
+| POST | `/auth/verify-email` | `{ "token" }` | Marks `email_verified_at`; single use, 48-hour token. |
+| POST | `/auth/verification/resend` | — | Authenticated; returns `email_sent` and, outside production, `verify_url`. |
+
+Reset and verification tokens are 256-bit random values; only their SHA-256 digest is stored. Responses are uniform for unknown addresses so the endpoints cannot enumerate accounts. Existing accounts were grandfathered as verified by migration `0011`; new registrations start unverified and see a dashboard banner until confirmed.
+
+### Two-factor authentication
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/auth/2fa` | `{ enabled, recovery_codes_remaining }` |
+| POST | `/auth/2fa/setup` | Generates a pending TOTP secret; returns `secret`, `otpauth_url` |
+| POST | `/auth/2fa/enable` | `{ code }` proves possession; returns 8 single-use `recovery_codes` once |
+| POST | `/auth/2fa/disable` | `{ password, code }` (TOTP or recovery) disables and deletes codes |
+
+The secret is encrypted with AES-256-GCM at rest. Recovery codes are stored as SHA-256 digests and consumed on use.
+
+### `POST /auth/accept-invite` — public
+
+`{ "token": "uinv_…", "name": "…", "password": "…" }` → `Session`, 201.
+
+## 4. Users, invitations, organization
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/users` | any user | `{ users, invitations }` |
+| POST | `/users` | admin | Create a user with a temporary password |
+| PATCH | `/users/{id}` | admin | `{ name?, role?, status? }` |
+| DELETE | `/users/{id}` | admin | Disable user (revokes sessions) |
+| GET | `/users/invitations` | admin | Pending invitations |
+| POST | `/users/invitations` | admin | `{ email, role }`; returns `accept_url` + `invite_token` once |
+| DELETE | `/users/invitations/{id}` | admin | Revoke |
+| GET | `/organization` | any user | `{ organization, entitlements }` |
+| PATCH | `/organization` | admin | Profile/currency/timezone |
+| POST | `/organization/onboarding/complete` | admin | Marks onboarding complete |
+
+Roles: `admin`, `manager`, `analyst`, `viewer` (owner is implicit). Seat quota enforced.
+
+## 5. Products & taxonomy
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/products` | List/filter/sort |
+| POST | `/products` | Ingest one product (extension/direct). Consumes 1 credit. Body: universal product + optional `source_id` |
+| GET | `/products/stats` | Counts, quality, source/connector mix |
+| POST | `/products/bulk` | `{ ids:[…], action: archive|activate|delete|restore }` |
+| GET | `/products/{id}` | Detail incl. images, variants, attributes |
+| PATCH | `/products/{id}` | Manual edits (history recorded) |
+| DELETE | `/products/{id}` | Soft delete/archive |
+| GET | `/products/{id}/history` | Change history |
+| GET | `/products/{id}/duplicates` | Products flagged with `duplicate_of_id` |
+| POST | `/products/{id}/merge` | `{ target_id }` merges `{id}` into target |
+| GET/POST | `/categories` | List/create |
+| PATCH/DELETE | `/categories/{id}` | Update/delete (products uncategorized) |
+| GET/POST | `/brands` | List/create |
+| PATCH/DELETE | `/brands/{id}` | Update/delete |
+| GET/POST | `/sellers` | List/create |
+| PATCH/DELETE | `/sellers/{id}` | Update/delete |
+
+Product ingestion example:
+
+```json
+{
+  "title": "Fixture Product",
+  "url": "https://shop.example.com/product/1?utm_source=x",
+  "description": "…",
+  "sku": "FIX-1",
+  "price": 149000,
+  "original_price": 199000,
+  "currency": "IDR",
+  "stock": 12,
+  "images": [{ "url": "https://shop.example.com/1.jpg", "position": 0 }],
+  "variants": [{ "sku": "FIX-1-R", "price": 149000, "stock": 3 }],
+  "attributes": { "Material": "Cotton" },
+  "brand": "Fixture Brand",
+  "category": "Home > Kitchen",
+  "seller_name": "Fixture Seller",
+  "rating": 4.7,
+  "review_count": 128,
+  "connector": "generic",
+  "extraction_method": "jsonld",
+  "extracted_at": "2026-11-29T00:00:00Z",
+  "source_id": "01J…"
+}
+```
+
+Response: `{ product, created, updated_fields, quality_score, missing_fields, duplicate_of }`. Re-submitting the same canonical URL updates in place.
+
+## 6. Sources & connectors
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/sources` | List/create `{ name, connector, base_url, external_ref?, status?, config? }` |
+| GET/PATCH/DELETE | `/sources/{id}` | Read/update/delete |
+| POST | `/sources/{id}/test` | SSRF-safe fetch + connector detection; returns `reachable`, `status_code`, `detected`, `product_detected`, warnings |
+| GET | `/connectors` | Registry info |
+| GET | `/connectors/{key}` | One connector |
+
+Source quota and custom-config validation apply.
+
+## 7. Extraction
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/extractions` | `{ url, source_id?, connector?, html? }` — synchronous extraction + persistence (1 credit) |
+| POST | `/extractions/preview` | Same body; normalizes **without** persistence; returns product, quality, missing fields, warnings |
+| POST | `/extractions/batch` | `{ urls:[…≤200], source_id?, connector? }` — atomically consumes credits + job quota; returns `{ session, jobs }` |
+| GET | `/extractions/sessions` | List sessions (`status`, `mode`, pagination) |
+| GET | `/extractions/sessions/{id}` | `{ session, jobs }` |
+| POST | `/extractions/sessions/{id}/pause` | Pause queued work |
+| POST | `/extractions/sessions/{id}/resume` | Resume |
+| POST | `/extractions/sessions/{id}/cancel` | Cancel queued/running jobs |
+| GET | `/extractions/history` | Session history |
+
+Errors include `requires_browser` (use the extension), `blocked_target` (SSRF), `no_product_data`, `quota_exceeded`, `insufficient_credits`.
+
+## 8. Jobs
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/extraction-jobs` | List (`status`, `type`, `session_id`) |
+| GET | `/extraction-jobs/stats` | Counts + oldest queued seconds |
+| GET | `/extraction-jobs/{id}` | Detail incl. payload/result/error |
+| POST | `/extraction-jobs/{id}/cancel` | Queued/running/failed |
+| POST | `/extraction-jobs/{id}/retry` | Dead/failed/canceled |
+
+Job types: `extraction.url`, `import.products`, `export.products`, `image.mirror`, `billing.lifecycle`, `maintenance.purge`.
+
+## 9. Stores & commerce
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/stores` | List/create `{ name, platform, url?, currency?, timezone?, status? }` |
+| GET/PATCH/DELETE | `/stores/{id}` | Delete refused when orders exist |
+| GET/POST | `/orders` | List (`store_id`, `status`, `q`, `from`, `to`)/create |
+| GET | `/orders/{id}` | Detail with items |
+| PATCH | `/orders/{id}/status` | `{ status }`; stock movements on paid/processing/shipped/completed |
+| PATCH | `/orders/{id}/shipping` | `{ carrier, tracking_number, tracking_url, status? }`; stamps shipped/delivered |
+| GET/POST | `/purchases` | List/create |
+| GET | `/purchases/{id}` | Detail |
+| POST | `/purchases/{id}/receive` | Adds stock at moving-average cost |
+| POST | `/purchases/{id}/cancel` | Reverses received stock |
+| GET/POST | `/sales` | List (`from`, `to`)/create |
+| GET | `/sales/{id}` | Detail |
+| GET/POST | `/inventory` | List (`store_id`, `q`, `low_stock`)/create |
+| GET | `/inventory/low-stock` | Items at/below reorder point |
+| POST | `/inventory/{id}/adjust` | `{ type: in|out|adjustment|reserve|release, qty, unit_cost?, note? }` |
+| GET | `/inventory/movements` | Movement log (`item_id`) |
+| GET/POST | `/expenses` | List/create |
+| DELETE | `/expenses/{id}` | Delete |
+| GET/POST | `/pos-integrations` | List/create (credentials encrypted) |
+| PATCH/DELETE | `/pos-integrations/{id}` | Update/delete |
+| GET | `/finance/pnl` | `from`/`to` (YYYY-MM-DD) → revenue, COGS, gross, fees, expenses, net, margin, series |
+
+Order status values: `pending|paid|processing|shipped|completed|canceled|refunded`.
+
+## 10. Imports & exports
+
+| Method | Path | Description |
+|---|---|---|
+| GET/POST | `/imports` | List/queue. Body `{ format: csv|json, file_name, content }` (≤10 MB, ≤10k rows) |
+| GET | `/imports/{id}` | Status, counters, row errors |
+| GET/POST | `/exports` | List/queue. Body `{ format, filters:{ q, source_id, status, … } }` |
+| GET | `/exports/{id}` | Status |
+| GET | `/exports/{id}/download` | Authenticated CSV/JSON attachment (completed only) |
+| DELETE | `/exports/{id}` | Delete file and row |
+
+## 11. Analytics & settings
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/analytics/overview` | Products, quality, extraction, credits, daily additions, source/connector mix, commerce |
+| GET | `/analytics/products` | Category/brand/stock/quality/price-band aggregates |
+| GET | `/analytics/prices` | Recent price changes + summary |
+| GET | `/audit-logs` | Admin; `entity_type`, `action`, pagination |
+| GET | `/settings` | `{ settings, defaults }` |
+| PUT/PATCH | `/settings` | Admin; allow-listed keys only |
+| GET | `/notifications` | Inbox (`unread=true`) |
+| POST | `/notifications/{id}/read` | Mark one |
+| POST | `/notifications/read-all` | Mark all |
+
+Writable settings: `default_currency`, `default_timezone`, `image_mirroring`, `auto_archive_days`, `sync_interval_hours`, `extraction_min_quality`, `low_stock_threshold`, `notify_extraction_fail`, `notify_import_complete`, `notify_low_stock`, `require_review_below`.
+
+## 12. API keys
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api-keys` | Admin; masked list |
+| POST | `/api-keys` | `{ name, scopes, expires_in_days }` → `{ key, token, warning }` (token once) |
+| DELETE | `/api-keys/{id}` | Revoke |
+
+## 13. Subscription & billing
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/plans` | Public plans |
+| GET | `/subscriptions` | `{ subscription, entitlements, credits_balance }` |
+| POST | `/subscriptions/checkout` | `{ plan_id, interval: monthly|yearly, provider: manual|midtrans|xendit|hmac }` |
+| POST | `/subscriptions/cancel` | Cancel at period end |
+| GET | `/invoices` | Tenant invoices |
+| GET | `/invoices/{id}` | Invoice with items/payments |
+| GET | `/invoices/{id}/pdf` | Generated PDF attachment |
+| GET | `/payments` | Payment attempts |
+| GET | `/usage` | Usage summary + credit history |
+| GET | `/usage/credits` | Balance + ledger (`limit`) |
+
+Checkout behavior:
+
+- Free plan → immediate switch, no invoice.
+- Upgrade → invoice created, plan activates only after a verified payment.
+- Downgrade/lateral → `scheduled: true`, applied at period end.
+- Already on the same plan/interval → `409 already_subscribed`.
+
+### `POST /webhooks/payments/{provider}` — public, signature required
+
+Providers: `midtrans`, `xendit`, `hmac`. Verification:
+
+- Midtrans: `sha512(order_id + status_code + gross_amount + server_key)` compared to `signature_key`.
+- Xendit: `X-Callback-Token` constant-time compare.
+- HMAC: `X-Signature: t=<unix>,v1=<hex hmac_sha256(t + "." + body)>`, ±5 min window.
+
+Events are idempotent per `(provider, event_id)`. Amount and currency must match the invoice. Invalid signatures return 401; mismatches return 422 and leave the invoice open.
+
+## 14. Extension endpoints
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/extension/sessions` | public | `{ email, password, device_label, browser, totp_code? }` → token, scopes, user, tenant, entitlements, credits, sources, connectors |
+| GET | `/extension/me` | user/extension | Refresh connection context |
+| POST | `/extension/heartbeat` | user/extension | `{ page_url, state }` → 204 |
+| GET | `/extension/tokens` | user/extension | Current user's device tokens |
+| DELETE | `/extension/tokens/{id}` | user/extension | Revoke one |
+| POST | `/extension/logout` | user/extension | Revoke current token |
+| GET | `/extension/history` | user/extension | Last 20 sessions + usage |
+
+## 15. Platform console (super admin)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/platform/stats` | Tenants, MRR/ARR, invoices, plan mix, usage, queue |
+| GET | `/platform/tenants` | Search/filter tenants |
+| GET | `/platform/tenants/{id}` | Detail + entitlements + subscription |
+| POST | `/platform/tenants/{id}/suspend` | `{ reason }` (required) |
+| POST | `/platform/tenants/{id}/reactivate` | Restore access |
+| POST | `/platform/tenants/{id}/plan` | `{ plan_id, interval, reason }` comp/override |
+| GET | `/platform/invoices` | All invoices |
+| GET | `/platform/payments?status=pending` | Payment verification queue |
+| POST | `/platform/payments/{id}/verify` | `{ tenant_id, evidence }` — audited |
+| GET | `/platform/system` | DB/queue/webhook health counters |
+
+## 16. Curl examples
+
+```bash
+# Login
+curl -s https://api.example.com/api/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ayu@acme.test","password":"StrongPassword123"}'
+
+# Ingest a product with an API key
+curl -s https://api.example.com/api/v1/products \
+  -H "Authorization: Bearer usk_xxx" \
+  -H "Idempotency-Key: product-123" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Tee","url":"https://shop.example.com/p/tee","price":99000,"currency":"IDR","images":[{"url":"https://shop.example.com/tee.jpg","position":0}],"connector":"generic","extraction_method":"jsonld","extracted_at":"2026-11-29T00:00:00Z"}'
+
+# Batch extraction
+curl -s https://api.example.com/api/v1/extractions/batch \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"urls":["https://shop.example.com/p/1","https://shop.example.com/p/2"]}'
+
+# P&L
+curl -s "https://api.example.com/api/v1/finance/pnl?from=2026-11-01&to=2026-11-30" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+The machine-readable endpoint inventory is this document; no OpenAPI file is generated yet.
+
+## 17. Metrics
+
+`GET /metrics` (outside `/api/v1`) returns Prometheus text metrics: tenants, active users, live products, sources, jobs by status, oldest queued job age, request count and uptime.
+
+- If `METRICS_TOKEN` is set, send `Authorization: Bearer <token>` (or `?token=`).
+- Without a token it is available only from loopback in development and disabled in production.
+
+## 18. Email
+
+When `SMTP_HOST` and `SMTP_FROM` are configured, invitations are emailed (STARTTLS or implicit TLS on port 465). The API still returns the one-time `accept_url` so delivery failures never block onboarding.

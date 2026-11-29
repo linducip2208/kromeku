@@ -1,0 +1,36 @@
+[Unit]
+Description=Universal Scraper API (Go)
+Documentation=https://github.com/your-org/universal-scraper
+After=network-online.target mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=universal-scraper
+Group=universal-scraper
+WorkingDirectory=/opt/universal-scraper
+EnvironmentFile=/etc/universal-scraper/api.env
+ExecStart=/opt/universal-scraper/api
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+# Hardening: the process only needs its own directory and storage volume.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+ReadWritePaths=/var/lib/universal-scraper
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=Universal Scraper nightly backup (MySQL + storage)
+Documentation=file:///opt/universal-scraper/docs/BACKUP_RESTORE.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/universal-scraper-backup.sh
+EnvironmentFile=/etc/universal-scraper/backup.env
+User=root
+Group=root
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/backups/universal-scraper
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

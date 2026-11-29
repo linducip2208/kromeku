@@ -1,0 +1,85 @@
+# Production-shaped local stack: MySQL 8.4, API, worker.
+# Copy .env.docker.example to .env.docker and fill the secrets before use.
+#
+#   docker compose --env-file .env.docker up -d --build
+#
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: universal_scraper
+      MYSQL_USER: scraper
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    # Never publish 3306 to the internet. Remove this mapping unless you need it locally.
+    ports:
+      - "127.0.0.1:3306:3306"
+
+  api:
+    build: .
+    image: universal-scraper:local
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      HTTP_ADDR: ":8080"
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL, e.g. https://scraper.example.com}
+      DATABASE_DSN: "scraper:${MYSQL_PASSWORD}@tcp(mysql:3306)/universal_scraper?parseTime=true&loc=UTC&charset=utf8mb4&timeout=10s"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET (32+ random bytes)}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY (32 bytes)}
+      PLATFORM_ADMIN_EMAIL: ${PLATFORM_ADMIN_EMAIL:-}
+      PLATFORM_ADMIN_PASSWORD: ${PLATFORM_ADMIN_PASSWORD:-}
+      RUN_WORKER_IN_API: "false"
+      SHOW_DEV_CREDENTIALS: "false"
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Universal Scraper}
+      LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME:-}
+      LEGAL_ENTITY_ADDRESS: ${LEGAL_ENTITY_ADDRESS:-}
+      LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+      LEGAL_JURISDICTION: ${LEGAL_JURISDICTION:-Indonesia}
+      LEGAL_RETENTION_DAYS: ${LEGAL_RETENTION_DAYS:-30}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      STORAGE_DIR: /data/storage
+    volumes:
+      - app-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  worker:
+    image: universal-scraper:local
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    command: ["./worker"]
+    environment:
+      APP_ENV: production
+      DATABASE_DSN: "scraper:${MYSQL_PASSWORD}@tcp(mysql:3306)/universal_scraper?parseTime=true&loc=UTC&charset=utf8mb4&timeout=10s"
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY}
+      STORAGE_DIR: /data/storage
+      WORKER_COUNT: ${WORKER_COUNT:-4}
+    volumes:
+      - app-data:/data
+
+volumes:
+  mysql-data:
+  app-data:

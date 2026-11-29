@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Universal Scraper</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo" aria-hidden="true">US</div>
+          <div class="brand-text">
+            <strong>Universal Scraper</strong>
+            <span id="workspace-label" class="muted">Not connected</span>
+          </div>
+        </div>
+        <button id="open-options" class="icon-btn" title="Settings" aria-label="Settings">⚙</button>
+      </header>
+
+      <main id="login-view" class="view">
+        <div class="callout">
+          <h2>Connect your workspace</h2>
+          <p class="muted">
+            Sign in with your Universal Scraper account. This creates a revocable, scoped extension
+            token stored locally in Chrome.
+          </p>
+        </div>
+        <form id="login-form" class="stack">
+          <label class="field">
+            <span>API base URL</span>
+            <input id="login-base-url" type="url" placeholder="https://scraper.example.com" required />
+          </label>
+          <label class="field">
+            <span>Email</span>
+            <input id="login-email" type="email" autocomplete="username" required />
+          </label>
+          <label class="field">
+            <span>Password</span>
+            <input id="login-password" type="password" autocomplete="current-password" required />
+          </label>
+          <label class="field">
+            <span>Device label</span>
+            <input id="login-device" type="text" maxlength="120" value="Chrome extension" />
+          </label>
+          <label class="field">
+            <span>2FA code (if enabled)</span>
+            <input id="login-totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
+          </label>
+          <p id="login-error" class="error" hidden></p>
+          <button id="login-submit" class="btn primary" type="submit">Sign in</button>
+          <p class="muted tiny">
+            Chrome creates a scoped credential per device. Revoke it anytime from Settings or the
+            workspace dashboard.
+          </p>
+        </form>
+      </main>
+
+      <main id="main-view" class="view" hidden>
+        <section id="page-banner" class="page-banner">
+          <div class="page-banner-main">
+            <span id="page-kind" class="pill">Detecting…</span>
+            <span id="page-adapter" class="muted small"></span>
+          </div>
+          <div id="page-meta" class="page-meta muted small"></div>
+        </section>
+
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="product" role="tab">Product</button>
+          <button class="tab" data-tab="listing" role="tab">Listing</button>
+          <button class="tab" data-tab="activity" role="tab">Activity</button>
+        </nav>
+
+        <section id="tab-product" class="tab-panel">
+          <div id="product-empty" class="empty">
+            <p class="muted">Open a product page, then extract its public data.</p>
+            <button id="extract-btn" class="btn primary" type="button">Extract this product</button>
+          </div>
+
+          <div id="product-panel" class="stack" hidden>
+            <div class="score-row">
+              <span id="quality-badge" class="score">0</span>
+              <div>
+                <strong>Data quality</strong>
+                <div id="quality-missing" class="muted tiny"></div>
+              </div>
+            </div>
+
+            <div id="product-images" class="thumbs"></div>
+
+            <form id="product-form" class="stack">
+              <label class="field">
+                <span>Title</span>
+                <input id="f-title" type="text" maxlength="500" />
+              </label>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Price</span>
+                  <input id="f-price" type="number" step="0.01" min="0" />
+                </label>
+                <label class="field">
+                  <span>Currency</span>
+                  <input id="f-currency" type="text" maxlength="3" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Original price</span>
+                  <input id="f-original" type="number" step="0.01" min="0" />
+                </label>
+                <label class="field">
+                  <span>Stock</span>
+                  <input id="f-stock" type="number" step="1" min="0" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Brand</span>
+                  <input id="f-brand" type="text" maxlength="190" />
+                </label>
+                <label class="field">
+                  <span>Category</span>
+                  <input id="f-category" type="text" maxlength="190" />
+                </label>
+              </div>
+              <div class="grid-2">
+                <label class="field">
+                  <span>Seller</span>
+                  <input id="f-seller" type="text" maxlength="190" />
+                </label>
+                <label class="field">
+                  <span>SKU</span>
+                  <input id="f-sku" type="text" maxlength="190" />
+                </label>
+              </div>
+              <label class="field">
+                <span>Description</span>
+                <textarea id="f-description" rows="3" maxlength="60000"></textarea>
+              </label>
+              <p id="product-url" class="muted tiny break"></p>
+              <p id="product-warnings" class="warn tiny" hidden></p>
+              <div class="btn-row">
+                <button id="submit-product" class="btn primary" type="button">Send to workspace</button>
+                <button id="rescan-btn" class="btn ghost" type="button">Re-extract</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section id="tab-listing" class="tab-panel" hidden>
+          <div class="row-between">
+            <div>
+              <strong>Products on this page</strong>
+              <div id="listing-summary" class="muted tiny">Scan to detect product cards.</div>
+            </div>
+            <button id="scan-btn" class="btn ghost" type="button">Scan</button>
+          </div>
+          <label class="checkline">
+            <input id="auto-scroll" type="checkbox" />
+            <span>Auto-scroll to load more products</span>
+          </label>
+          <div id="listing-list" class="listing"></div>
+          <div id="listing-actions" class="btn-row" hidden>
+            <button id="send-basic" class="btn primary" type="button">Send basic data</button>
+            <button id="queue-urls" class="btn" type="button">Queue for backend</button>
+          </div>
+          <p class="muted tiny">
+            Queued URLs are fetched by the backend only when the site permits automated access.
+            Marketplaces that require a browser should be sent as basic data from this page.
+          </p>
+        </section>
+
+        <section id="tab-activity" class="tab-panel" hidden>
+          <div id="progress-box" class="progress-box">
+            <div class="row-between">
+              <strong>Current batch</strong>
+              <span id="progress-count" class="muted small">Idle</span>
+            </div>
+            <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+            <div id="progress-detail" class="muted tiny"></div>
+            <div class="btn-row" id="progress-actions" hidden>
+              <button id="pause-btn" class="btn ghost small" type="button">Pause</button>
+              <button id="resume-btn" class="btn ghost small" type="button" hidden>Resume</button>
+              <button id="cancel-btn" class="btn danger small" type="button">Cancel</button>
+            </div>
+          </div>
+          <div class="row-between">
+            <strong>Recent submissions</strong>
+            <button id="refresh-history" class="link-btn" type="button">Refresh</button>
+          </div>
+          <div id="history-list" class="listing"></div>
+        </section>
+
+        <p id="toast" class="toast" hidden></p>
+      </main>
+
+      <footer class="statusbar">
+        <span><i id="conn-dot" class="dot"></i><span id="conn-text">Disconnected</span></span>
+        <span id="plan-text" class="muted small"></span>
+        <span class="muted small">v1.0.0</span>
+      </footer>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

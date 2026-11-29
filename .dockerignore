@@ -1,0 +1,13 @@
+.git
+.github
+node_modules
+**/node_modules
+web/dist
+extension/dist
+backend/bin
+backend/storage
+*.log
+.env
+.env.*
+!.env.example
+!.env.docker.example

@@ -1,0 +1,63 @@
+# Universal Scraper — commercial license
+#
+# Copyright (c) 2026 Universal Scraper. All rights reserved.
+
+This software and its source code, documentation, database migrations, browser
+extension and user interface (together, the "Software") are proprietary. They
+are licensed, not sold.
+
+## 1. Grant
+
+Subject to payment of the applicable fees and to a written agreement with the
+copyright holder, you are granted a non-exclusive, non-transferable, worldwide
+right to:
+
+1. install and run the Software for your own organization's internal business
+   purposes, including hosting it for your own customers as a service; and
+2. modify the Software for that internal use.
+
+## 2. Restrictions
+
+You may not:
+
+1. redistribute, resell, sublicense, rent, lease or otherwise make the Software
+   available as a standalone product, template, source-code package or
+   white-label offering without a separate written agreement;
+2. publish the source code, in whole or in part, in a public repository;
+3. remove or alter copyright, license or attribution notices;
+4. use the Software to build a competing product by copying its non-public
+   implementation;
+5. use the Software in violation of applicable law, including data protection
+   law and the terms of service of websites you extract data from.
+
+## 3. Ownership
+
+The copyright holder retains all right, title and interest in the Software.
+Third-party components remain under their own licenses; see `backend/go.mod`,
+`web/package.json` and `extension/package.json` for the dependency list.
+
+## 4. No warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+
+## 5. Limitation of liability
+
+IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OF THE SOFTWARE.
+
+## 6. Termination
+
+Rights under this license terminate automatically if you breach its terms. On
+termination you must stop using the Software and delete copies you control,
+except copies you are required by law to retain.
+
+## 7. Governing law
+
+This license is governed by the laws of the Republic of Indonesia.
+
+## Contact
+
+Licensing enquiries: [licensing contact email]
