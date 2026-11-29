@@ -48,6 +48,7 @@ import (
 	"universalscraper/internal/stores"
 	"universalscraper/internal/taxonomy"
 	"universalscraper/internal/transfer"
+	"universalscraper/internal/woocommerce"
 	"universalscraper/internal/worker"
 )
 
@@ -65,6 +66,7 @@ type App struct {
 	Transfer *transfer.Service
 	Store    *storage.Store
 	Commerce *commerce.Service
+	Woo      *woocommerce.Service
 	handler  http.Handler
 }
 
@@ -110,7 +112,8 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 	transferSvc := transfer.NewService(db, productSvc, billingSvc, store, log)
 	commerceSvc := commerce.NewService(db, cipher)
 	imageSvc := images.NewService(db, fetcher, store, billingSvc, log)
-	wrk := worker.New(queueSvc, extractSvc, billingSvc, transferSvc, imageSvc, db, log, cfg.WorkerCount)
+	wooSvc := woocommerce.NewService(db, cipher, billingSvc, queueSvc)
+	wrk := worker.New(queueSvc, extractSvc, billingSvc, transferSvc, imageSvc, wooSvc, db, log, cfg.WorkerCount)
 	productSvc.SetImageHook(func(ctx context.Context, tenantID, productID string, urls []string) {
 		var raw []byte
 		if err := db.QueryRowContext(ctx, `SELECT setting_value FROM settings WHERE tenant_id=? AND setting_key='image_mirroring'`, tenantID).Scan(&raw); err != nil {
@@ -145,7 +148,7 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 	}
 	a := &App{Cfg: cfg, Log: log, DB: db, Queue: queueSvc, Auth: authSvc, Billing: billingSvc,
 		Products: productSvc, Extract: extractSvc, Registry: registry, Worker: wrk, Transfer: transferSvc,
-		Store: store, Commerce: commerceSvc}
+		Store: store, Commerce: commerceSvc, Woo: wooSvc}
 	a.handler = a.buildRouter()
 	return a, nil
 }
@@ -179,6 +182,7 @@ func (a *App) buildRouter() http.Handler {
 	taxonomyHandler := taxonomy.NewHandler(a.DB)
 	storeHandler := stores.NewHandler(a.DB)
 	extHandler := extension.NewHandler(a.Auth, a.Billing, a.DB, a.Registry, cfg)
+	wooHandler := woocommerce.NewHandler(a.Woo, a.DB)
 	billingHandler := billing.NewHandler(a.Billing, a.DB)
 	platformHandler := platform.NewHandler(a.DB, a.Billing, a.Queue)
 	notifHandler := notifications.NewHandler(a.DB)
@@ -237,6 +241,7 @@ func (a *App) buildRouter() http.Handler {
 			settingsHandler.Routes(g)
 			apiKeyHandler.Routes(g)
 			extHandler.DownloadRoute(g)
+			wooHandler.Routes(g)
 		})
 		pr.Group(func(g chi.Router) {
 			g.Use(httpapi.RequireScopeForMethod("products:read", "products:write"))

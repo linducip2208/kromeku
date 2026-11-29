@@ -642,6 +642,65 @@ export interface SettingsMap {
   defaults?: Record<string, unknown>;
 }
 
+export interface WooStore {
+  id: string;
+  name: string;
+  base_url: string;
+  status: string;
+  verify_ssl: boolean;
+  api_version: string;
+  sync_price: boolean;
+  sync_stock: boolean;
+  sync_description: boolean;
+  sync_images: boolean;
+  default_status: string;
+  credentials_set: boolean;
+  last_checked_at?: string;
+  last_error?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WooProductMap {
+  id: string;
+  store_id: string;
+  store_name?: string;
+  product_id: string;
+  product_title?: string;
+  remote_id?: number;
+  remote_sku?: string;
+  remote_url?: string;
+  status: string;
+  last_synced_at?: string;
+  last_error?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WooCategory {
+  id: number;
+  name: string;
+  slug: string;
+}
+
+export interface WooCategoryMap {
+  id: string;
+  store_id: string;
+  source_category: string;
+  remote_category_id: number;
+  remote_category_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WooStats {
+  stores: number;
+  published: number;
+  failed: number;
+  pending: number;
+  by_status: Record<string, number>;
+}
+
 export interface Paginated<T> {
   data: T[];
   meta?: Meta;

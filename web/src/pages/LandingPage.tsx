@@ -7,15 +7,15 @@ const FEATURES = [
   { icon: "extension", title: "Extract from any store", text: "Chrome extension plus seven connectors read JSON-LD, Open Graph, microdata and embedded state." },
   { icon: "products", title: "One product schema", text: "Canonical URLs, money parsing, variants, attributes and a quality score on every row." },
   { icon: "jobs", title: "Durable extraction jobs", text: "A MySQL queue with backoff, dead letters, tenant concurrency and pause/resume." },
-  { icon: "orders", title: "Commerce in the same place", text: "Stores, orders, purchases, sales and stock movements without another spreadsheet." },
-  { icon: "pnl", title: "Profit from real rows", text: "Revenue, COGS and expenses aggregate from the database, not from client counters." },
+  { icon: "stores", title: "Publish to WooCommerce", text: "Official wc/v3 REST API. Create once, update in place, verify every response before marking success." },
+  { icon: "connectors", title: "Many stores, one catalog", text: "Queue products to one or every store, with per-store category mapping and sync field toggles." },
   { icon: "api", title: "Scoped API access", text: "Hashed, expiring keys with method-aware scopes and per-plan rate limits." },
 ];
 
 const STEPS = [
-  { n: "01", title: "Extract", text: "Open a product page with the extension, queue a batch, or point a connector at a store." },
+  { n: "01", title: "Extract", text: "Open a product page with the extension, queue a batch, or point a connector at a marketplace." },
   { n: "02", title: "Normalize", text: "Deduplicate by URL, SKU and external ID; keep change history and quality flags." },
-  { n: "03", title: "Operate", text: "Sell across channels, deduct stock, record costs and read profit from the same system." },
+  { n: "03", title: "Publish", text: "Map categories, queue a bulk publish and retry failures. Every remote ID is recorded per store." },
 ];
 
 const SECURITY = [
@@ -26,17 +26,18 @@ const SECURITY = [
 ];
 
 const PLANS = [
-  { name: "Free", price: "Rp 0", note: "forever", features: ["100 products", "500 credits / month", "1 source", "CSV export"] },
-  { name: "Pro", price: "Rp 199.000", note: "per month", featured: true, features: ["5,000 products", "10,000 credits / month", "5 sources", "All connectors", "API access"] },
-  { name: "Business", price: "Rp 799.000", note: "per month", features: ["50,000 products", "100,000 credits / month", "20 sources", "Image mirroring", "POS integration"] },
-  { name: "Enterprise", price: "Rp 4.999.000", note: "per month", features: ["1,000,000 products", "2,000,000 credits / month", "200 sources", "Custom connectors", "Dedicated support"] },
+  { name: "Free", price: "Rp 0", note: "forever", features: ["100 products", "500 credits / month", "1 source", "1 WooCommerce store", "CSV export"] },
+  { name: "Pro", price: "Rp 199.000", note: "per month", featured: true, features: ["5,000 products", "10,000 credits / month", "5 sources", "3 WooCommerce stores", "All connectors", "API access"] },
+  { name: "Business", price: "Rp 799.000", note: "per month", features: ["50,000 products", "100,000 credits / month", "20 sources", "10 WooCommerce stores", "Image mirroring", "Category mapping"] },
+  { name: "Enterprise", price: "Rp 4.999.000", note: "per month", features: ["1,000,000 products", "2,000,000 credits / month", "200 sources", "100 WooCommerce stores", "Custom connectors", "Dedicated support"] },
 ];
 
 const FAQ = [
   { q: "Does it scrape private data?", a: "No. It reads public product pages you choose to open. It does not bypass logins, paywalls, CAPTCHAs or anti-bot systems." },
+  { q: "How does WooCommerce publishing work?", a: "You connect a store with its REST API key. Kromeku creates simple products through wc/v3, updates mapped products in place, and records failures for retry. Success is only shown after WooCommerce returns a product ID." },
+  { q: "Can I publish to more than one store?", a: "Yes. Each tenant can connect multiple WooCommerce stores (plan limits apply), map categories per store and queue the same product to several stores." },
   { q: "Do I need the Chrome extension?", a: "Only for stores that render products in the browser. Server-rendered stores work through backend connectors." },
   { q: "Can I self-host?", a: "Yes. The backend is Go with MySQL, shipped as a single binary plus a static dashboard." },
-  { q: "How are quotas enforced?", a: "On the server, before writes. Credits, products, jobs, seats and storage are checked by the API, not the browser." },
   { q: "What happens when the trial ends?", a: "The workspace moves to the Free plan unless you choose a paid plan. Data is not deleted." },
 ];
 
@@ -50,10 +51,10 @@ export function LandingPage() {
       <header className="lp-header">
         <div className="lp-wrap lp-header-inner">
           <Link to="/" className="lp-brand">
-            <span className="lp-brand-mark">US</span>
+            <span className="lp-brand-mark">KM</span>
             <span>
-              <strong>Universal Scraper</strong>
-              <small>Commerce management</small>
+              <strong>Kromeku</strong>
+              <small>Marketplace → WooCommerce</small>
             </span>
           </Link>
           <nav className="lp-nav" aria-label="Main">
@@ -75,13 +76,13 @@ export function LandingPage() {
           <div className="lp-hero-glow" aria-hidden="true" />
           <div className="lp-wrap lp-hero-grid">
             <div className="lp-hero-copy">
-              <span className="lp-eyebrow">Product data → commerce operations</span>
+              <span className="lp-eyebrow">Marketplace → WooCommerce</span>
               <h1>
-                Turn public product pages into a <span>running catalog</span>.
+                Scrape product pages. <span>Publish to WooCommerce.</span>
               </h1>
               <p className="lp-lead">
-                Extract from any store, normalize into one schema, then run orders, inventory and profit in the same
-                workspace. No spreadsheets, no copy-paste, no client-side quotas.
+                Extract from marketplaces and public product pages, normalize into one catalog, then publish to one or
+                many WooCommerce stores through the official REST API. Every remote product ID is recorded.
               </p>
               <div className="lp-hero-actions">
                 <Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">
@@ -92,7 +93,7 @@ export function LandingPage() {
               <ul className="lp-hero-points">
                 <li><Icon name="check" size={14} /> 2,000 trial credits</li>
                 <li><Icon name="check" size={14} /> No card required</li>
-                <li><Icon name="check" size={14} /> Chrome extension included</li>
+                <li><Icon name="check" size={14} /> Free plan includes 1 store</li>
               </ul>
             </div>
 
@@ -101,13 +102,13 @@ export function LandingPage() {
                 <span className="lp-mock-dot" />
                 <span className="lp-mock-dot" />
                 <span className="lp-mock-dot" />
-                <span className="lp-mock-url">universal-scraper / overview</span>
+                <span className="lp-mock-url">kromeku / woocommerce</span>
               </div>
               <div className="lp-mock-body">
                 <div className="lp-mock-kpis">
                   <div><span>Products</span><strong>8,420</strong><em>+312 this week</em></div>
-                  <div><span>Quality</span><strong>94</strong><em>avg. score</em></div>
-                  <div><span>Revenue 30d</span><strong>Rp 82,4M</strong><em>1,204 orders</em></div>
+                  <div><span>Published</span><strong>7,986</strong><em>2 stores</em></div>
+                  <div><span>Failed jobs</span><strong>3</strong><em>ready to retry</em></div>
                 </div>
                 <div className="lp-mock-chart">
                   {[32, 48, 38, 56, 44, 68, 61, 78, 70, 88, 76, 96].map((h, i) => (
@@ -139,7 +140,7 @@ export function LandingPage() {
               ["Go API", "single binary"],
               ["MySQL 8", "durable queue"],
               ["Manifest V3", "browser extension"],
-              ["Self-hosted", "your infrastructure"],
+              ["WooCommerce", "wc/v3 REST"],
             ].map(([title, sub]) => (
               <div key={title}><strong>{title}</strong><span>{sub}</span></div>
             ))}
@@ -150,7 +151,7 @@ export function LandingPage() {
           <div className="lp-wrap">
             <div className="lp-section-head">
               <span className="lp-eyebrow">One pipeline</span>
-              <h2>From a product URL to a profit number.</h2>
+              <h2>From a product URL to a WooCommerce store.</h2>
               <p>Each step is a real record in MySQL, not a demo animation.</p>
             </div>
             <div className="lp-steps">
@@ -169,7 +170,7 @@ export function LandingPage() {
           <div className="lp-wrap">
             <div className="lp-section-head">
               <span className="lp-eyebrow">Features</span>
-              <h2>Built for operators, not for demos.</h2>
+              <h2>Built for catalog operators, not for demos.</h2>
               <p>Everything below runs against the same tenant-scoped database.</p>
             </div>
             <div className="lp-features">
@@ -253,7 +254,7 @@ export function LandingPage() {
           <div className="lp-wrap lp-cta-inner">
             <div>
               <h2>Bring your first store in today.</h2>
-              <p>14 days, 2,000 credits, no card. Keep the catalog if you stay on Free.</p>
+              <p>Connect WooCommerce, import a catalog and publish a draft in minutes. 14 days, 2,000 credits, no card.</p>
             </div>
             <div className="lp-cta-actions">
               <Link to="/register" className="lp-btn lp-btn-primary lp-btn-lg">Create workspace</Link>
@@ -267,10 +268,10 @@ export function LandingPage() {
         <div className="lp-wrap lp-footer-grid">
           <div>
             <Link to="/" className="lp-brand">
-              <span className="lp-brand-mark">US</span>
-              <span><strong>Universal Scraper</strong><small>Commerce management</small></span>
+              <span className="lp-brand-mark">KM</span>
+              <span><strong>Kromeku</strong><small>Marketplace → WooCommerce</small></span>
             </Link>
-            <p>Public product data into one auditable commerce workspace.</p>
+            <p>Public product data into an auditable WooCommerce catalog.</p>
           </div>
           <div>
             <h4>Product</h4>
@@ -291,7 +292,7 @@ export function LandingPage() {
           </div>
         </div>
         <div className="lp-wrap lp-footer-bottom">
-          <span>© {new Date().getFullYear()} Universal Scraper</span>
+          <span>© {new Date().getFullYear()} Kromeku</span>
           <span>Reads public pages only. No CAPTCHA or login bypass.</span>
         </div>
       </footer>

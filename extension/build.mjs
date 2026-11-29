@@ -73,4 +73,4 @@ for (const file of files) {
   const s = await stat(path.join(dist, file));
   console.log(`  ${file.padEnd(16)} ${(s.size / 1024).toFixed(1)} kB`);
 }
-console.log(`Built Universal Scraper extension v${manifest.version} -> dist/`);
+console.log(`Built Kromeku extension v${manifest.version} -> dist/`);

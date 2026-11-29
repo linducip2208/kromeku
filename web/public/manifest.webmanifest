@@ -1,7 +1,7 @@
 {
-  "name": "Universal Scraper — Commerce Management",
-  "short_name": "Universal Scraper",
-  "description": "Product extraction, catalog normalization, multi-store commerce and profit reporting.",
+  "name": "Kromeku — Marketplace scraper for WooCommerce",
+  "short_name": "Kromeku",
+  "description": "Scrape marketplace and public product pages, normalize a catalog, and publish to WooCommerce.",
   "lang": "en",
   "id": "/overview",
   "start_url": "/overview",

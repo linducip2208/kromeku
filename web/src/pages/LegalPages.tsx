@@ -13,7 +13,7 @@ interface LegalConfig {
 }
 
 const LEGAL_FALLBACK: LegalConfig = {
-  product_name: "Universal Scraper",
+  product_name: "Kromeku",
   entity_name: "",
   address: "",
   contact_email: "",
@@ -60,7 +60,7 @@ function LegalShell({ title, subtitle, children }: { title: string; subtitle: st
     <div className="legal-shell">
       <header className="legal-head">
         <Link to="/login" className="legal-brand">
-          <span className="brand-mark">US</span>
+          <span className="brand-mark">KM</span>
           <strong>{legal.product_name}</strong>
         </Link>
         <nav className="legal-nav">
@@ -99,12 +99,12 @@ export function TermsPage() {
   return (
     <LegalShell
       title="Terms of Service"
-      subtitle="These terms govern use of the Universal Scraper workspace, API and browser extension."
+      subtitle="These terms govern use of the Kromeku workspace, API and browser extension."
     >
       <h2>1. The service</h2>
       <p>
-        Universal Scraper is software for extracting publicly available product information from web pages that you choose,
-        normalizing it into a catalog, and running commerce records (inventory, orders, sales, expenses) in one workspace.
+        Kromeku is software for extracting publicly available product information from web pages that you choose,
+        normalizing it into a catalog, and publishing that catalog to WooCommerce stores through the official REST API.
         The service is provided by <strong>{entity}</strong>, registered at <strong>{address}</strong>.
       </p>
 
@@ -172,11 +172,11 @@ export function PrivacyPage() {
   return (
     <LegalShell
       title="Privacy Policy"
-      subtitle="What the Universal Scraper workspace collects, why it is collected, and how long it is kept."
+      subtitle="What the Kromeku workspace collects, why it is collected, and how long it is kept."
     >
       <h2>1. Who is responsible</h2>
       <p>
-        <strong>{entity}</strong> (“we”) operates Universal Scraper. Privacy questions and data subject requests
+        <strong>{entity}</strong> ("we") operates Kromeku. Privacy questions and data subject requests
         can be sent to <strong>{contact}</strong>.
       </p>
 

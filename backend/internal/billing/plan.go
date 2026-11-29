@@ -19,6 +19,7 @@ const (
 	FreeMaxProducts     = 100
 	FreeMaxJobsPerMonth = 500
 	FreeMaxSources      = 1
+	FreeMaxWooStores    = 1
 	FreeMaxSeats        = 2
 	FreeMonthlyCredits  = 500
 	FreeMaxConcurrent   = 1
@@ -37,6 +38,7 @@ type Entitlements struct {
 	MaxProducts     int        `json:"max_products"`
 	MaxJobsPerMonth int        `json:"max_jobs_per_month"`
 	MaxSources      int        `json:"max_sources"`
+	MaxWooStores    int        `json:"max_woocommerce_stores"`
 	MaxSeats        int        `json:"max_seats"`
 	MonthlyCredits  int        `json:"monthly_credits"`
 	MaxConcurrent   int        `json:"max_concurrent_jobs"`
@@ -71,6 +73,7 @@ func freeEntitlements(tenantID, tenantStatus, status string) *Entitlements {
 		MaxProducts:     FreeMaxProducts,
 		MaxJobsPerMonth: FreeMaxJobsPerMonth,
 		MaxSources:      FreeMaxSources,
+		MaxWooStores:    FreeMaxWooStores,
 		MaxSeats:        FreeMaxSeats,
 		MonthlyCredits:  FreeMonthlyCredits,
 		MaxConcurrent:   FreeMaxConcurrent,
@@ -100,7 +103,7 @@ func (s *Service) loadEntitlements(ctx context.Context, tenantID string) (*Entit
 	const q = `
 SELECT t.status, COALESCE(t.plan,'free'),
        s.status, s.plan_id, s.billing_interval, s.trial_ends_at, s.current_period_end, s.grace_ends_at,
-       p.name, p.tier, p.max_products, p.max_jobs_per_month, p.max_sources, p.max_seats,
+       p.name, p.tier, p.max_products, p.max_jobs_per_month, p.max_sources, p.max_woocommerce_stores, p.max_seats,
        p.monthly_credits, p.max_concurrent_jobs, p.api_rate_limit, p.storage_mb, p.features
 FROM tenants t
 LEFT JOIN subscriptions s ON s.tenant_id = t.id
@@ -112,14 +115,14 @@ WHERE t.id = ?`
 		trialEnds, periodEnd, graceEnd  sql.NullTime
 		planName, tier                  sql.NullString
 		maxProducts, maxJobs, maxSrc    sql.NullInt64
-		maxSeats, credits, maxConc      sql.NullInt64
-		apiRate, storageMB              sql.NullInt64
+		maxWoo, maxSeats, credits       sql.NullInt64
+		maxConc, apiRate, storageMB     sql.NullInt64
 		featuresRaw                     []byte
 	)
 	err := s.db.QueryRowContext(ctx, q, tenantID).Scan(
 		&tenantStatus, &tenantPlan,
 		&subStatus, &subPlan, &subInterval, &trialEnds, &periodEnd, &graceEnd,
-		&planName, &tier, &maxProducts, &maxJobs, &maxSrc, &maxSeats,
+		&planName, &tier, &maxProducts, &maxJobs, &maxSrc, &maxWoo, &maxSeats,
 		&credits, &maxConc, &apiRate, &storageMB, &featuresRaw,
 	)
 	if err == sql.ErrNoRows {
@@ -163,6 +166,7 @@ WHERE t.id = ?`
 		e.MaxProducts = intOr(maxProducts, FreeMaxProducts)
 		e.MaxJobsPerMonth = intOr(maxJobs, FreeMaxJobsPerMonth)
 		e.MaxSources = intOr(maxSrc, FreeMaxSources)
+		e.MaxWooStores = intOr(maxWoo, FreeMaxWooStores)
 		e.MaxSeats = intOr(maxSeats, FreeMaxSeats)
 		e.MonthlyCredits = intOr(credits, FreeMonthlyCredits)
 		e.MaxConcurrent = intOr(maxConc, FreeMaxConcurrent)

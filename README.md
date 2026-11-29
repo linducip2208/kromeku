@@ -1,15 +1,15 @@
-# Universal Scraper
+# Kromeku
 
-**Universal Commerce Management SaaS** — a Go API, a Manifest V3 Chrome extension and an enterprise React dashboard for extracting public product data, normalizing a catalog and running multi-store commerce.
+**Marketplace scraper to WooCommerce SaaS** — a Go API, a Manifest V3 Chrome extension and a React dashboard that extract public product data from marketplaces and product pages, normalize a catalog, and publish it to one or many WooCommerce stores through the official REST API.
 
-This repository started empty (see `docs/MASTER_AUDIT.md`). Everything below is implemented in this codebase, not inherited.
+This repository started empty (see `docs/KROMEKU_MASTER_AUDIT.md`). Everything below is implemented in this codebase, not inherited.
 
 ## Stack
 
 | Layer | Technology |
 |---|---|
 | API + worker | Go 1.26.11, chi, MySQL driver, no ORM |
-| Database | MySQL 8 (9 versioned migrations, checksum-guarded) |
+| Database | MySQL 8 (13 versioned migrations, checksum-guarded) |
 | Extension | Manifest V3, TypeScript, esbuild, Vitest |
 | Dashboard | React 18, TypeScript strict, Vite, hand-built SVG charts |
 | Auth | JWT access + rotating refresh, scoped API keys, scoped extension tokens |
@@ -54,13 +54,14 @@ Compose runs MySQL 8.4, the API and a worker. The Docker path is provided as a d
 - **Extraction**: Chrome extension (DOM, JSON-LD, Open Graph, microdata, embedded state) plus backend connectors for Shopee, Tokopedia, Shopify, WooCommerce, WordPress, generic sites and tenant-defined custom selectors.
 - **Catalog**: universal product schema, URL canonicalization, price normalization, quality score, duplicate detection (URL, source external ID, SKU), change history, images, variants, attributes.
 - **SaaS**: tenants, users/RBAC, invitations, plans, entitlements, 14-day trial, grace period, credits, transactional usage metering, invoices, PDF export, payments, signature-verified webhooks, platform super-admin console, self-service password reset and email verification.
-- **Commerce**: stores, orders, purchases, sales, inventory with movements, expenses, profit & loss, POS integration settings.
+- **Commerce removed from scope**: orders, purchases, sales, inventory, expenses and profit & loss remain in the codebase and database for backward compatibility but are no longer reachable from navigation. The product is marketplace → WooCommerce.
+- **WooCommerce**: encrypted per-tenant stores, connection verification, category mapping, product publishing (simple products, draft/pending/publish), update-in-place instead of duplicate creation, per-store sync field toggles, failed-publish retry and a product/store mapping ledger.
 - **Operations**: durable MySQL job queue with exponential backoff, dead letters, tenant concurrency, scheduler, image mirroring, import/export pipelines, notifications, audit logs, analytics.
-- **Dashboard**: React SPA with a Tillora-derived shell (topbar, mega menu, mobile drawer), 23 routes, real API data, responsive down to 360 px, installable PWA (manifest, service worker, offline page).
-- **Public landing page**: hero, pipeline, features, security, pricing, FAQ and CTA at `/`, with real plan tiers and the same PWA shell.
-- **Security**: tenant isolation, method-aware scopes, SSRF-hardened fetcher (DNS pinning, private ranges, redirect validation), AES-GCM credential encryption, webhook signature verification, TOTP 2FA, hashed single-use recovery tokens.
+- **Dashboard**: React SPA with a Tillora-derived shell (topbar, mega menu, mobile drawer), real API data, responsive down to 360 px, installable PWA (manifest, service worker, offline page).
+- **Public landing page**: hero, pipeline, features, security, pricing, FAQ and CTA at `/`, with real plan tiers and Wan-generated key visuals.
+- **Security**: tenant isolation, method-aware scopes, SSRF-hardened fetcher (DNS pinning, private ranges, redirect validation), AES-GCM credential encryption at rest, webhook signature verification, TOTP 2FA, hashed single-use recovery tokens.
 
-Honest feature matrix and gaps: [`docs/FEATURES.md`](docs/FEATURES.md).
+Honest feature matrix and gaps: [`docs/KROMEKU_FEATURE_MATRIX.md`](docs/KROMEKU_FEATURE_MATRIX.md).
 
 ## Verification
 
@@ -83,9 +84,19 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (57 functions), **race detector 0 data races**, **gosec 0 open issues**, extension 23 tests pass, dashboard 23 seeded + 22 empty-workspace routes pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, API smoke 33/33, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean.
+Latest results: Go tests pass (**68 top-level tests / 9 packages**), **gosec 0 open issues**, extension 23 tests pass, dashboard **24 seeded + 22 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector was not run in this environment (no C compiler); CI should run it.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
+
+## Kromeku documentation
+
+- [Master audit](docs/KROMEKU_MASTER_AUDIT.md)
+- [Feature matrix](docs/KROMEKU_FEATURE_MATRIX.md)
+- [Architecture](docs/KROMEKU_ARCHITECTURE.md)
+- [Implementation plan](docs/KROMEKU_IMPLEMENTATION_PLAN.md)
+- [Security audit](docs/KROMEKU_SECURITY_AUDIT.md)
+- [WooCommerce guide](docs/WOOCOMMERCE.md)
+- [Final report](docs/KROMEKU_FINAL_REPORT.md)
 
 ## Selling this
 

@@ -9,16 +9,16 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="auth-shell">
       <aside className="auth-brand">
         <div className="auth-brand-top">
-          <span className="brand-mark">US</span>
+          <span className="brand-mark">KM</span>
           <div className="brand-copy">
-            <strong style={{ color: "#f8fafc" }}>Universal Scraper</strong>
-            <span style={{ color: "#7c8aa3" }}>Universal Commerce Management</span>
+            <strong style={{ color: "#f8fafc" }}>Kromeku</strong>
+            <span style={{ color: "#7c8aa3" }}>Marketplace → WooCommerce</span>
           </div>
         </div>
         <div>
-          <h1>Turn public product data into a commerce operation.</h1>
+          <h1>Turn public product pages into a WooCommerce catalog.</h1>
           <p className="lead">
-            One workspace for extraction, catalog normalization, multi-store inventory, orders and profit reporting.
+            One workspace for extraction, catalog normalization and publishing to one or many WooCommerce stores.
             Bring your own sources — the platform is not tied to a single marketplace.
           </p>
           <ul className="auth-points">

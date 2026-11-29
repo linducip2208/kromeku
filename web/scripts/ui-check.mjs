@@ -104,6 +104,7 @@ const ROUTES = [
   "/jobs",
   "/history",
   "/stores",
+  "/woocommerce",
   "/orders",
   "/purchases",
   "/sales",

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Universal Scraper",
+  "name": "Kromeku",
   "version": "1.0.0",
-  "description": "Extract public product data from supported stores and send it to your Universal Scraper workspace.",
+  "description": "Extract public product data from supported stores and send it to your Kromeku workspace.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "alarms", "activeTab", "scripting"],
   "host_permissions": ["http://*/*", "https://*/*"],
@@ -11,7 +11,7 @@
     "type": "module"
   },
   "action": {
-    "default_title": "Universal Scraper",
+    "default_title": "Kromeku",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

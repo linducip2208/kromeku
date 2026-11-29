@@ -1,8 +1,8 @@
-/* Universal Scraper service worker.
+/* Kromeku service worker.
  * Static assets are cache-first; HTML and API responses are never stored
  * because they contain tenant data and session material.
  */
-const CACHE = "usc-shell-v1";
+const CACHE = "kromeku-shell-v2";
 const PRECACHE = [
   "/offline.html",
   "/favicon.svg",

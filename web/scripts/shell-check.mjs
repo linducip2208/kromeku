@@ -7,7 +7,7 @@ const errs = [];
 p.on("pageerror", (e) => errs.push(e.message));
 await p.goto(`${BASE}/`, { waitUntil: "networkidle" });
 const landing = await p.locator("body").innerText();
-if (!landing.includes("Turn public product pages")) throw new Error("landing page missing");
+if (!landing.includes("Scrape product pages")) throw new Error("landing page missing");
 await p.screenshot({ path: "shell2-landing.png" });
 await p.goto(`${BASE}/login`, { waitUntil: "networkidle" });
 await p.getByRole("button", { name: "Use these credentials" }).click();

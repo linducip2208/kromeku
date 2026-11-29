@@ -58,32 +58,31 @@ const MENU: MenuGroup[] = [
     },
   },
   {
-    key: "commerce",
-    label: "Commerce",
-    icon: "orders",
+    key: "woocommerce",
+    label: "WooCommerce",
+    icon: "stores",
     columns: [
       {
-        title: "Selling",
+        title: "Publishing",
         items: [
-          { to: "/orders", label: "Orders", icon: "orders", hint: "Stock-aware orders" },
-          { to: "/sales", label: "Sales", icon: "sales", hint: "Recorded revenue" },
+          { to: "/woocommerce?tab=publish", label: "Publish products", icon: "exports", hint: "One or many stores" },
+          { to: "/woocommerce?tab=activity", label: "Sync activity", icon: "jobs", hint: "Results and retries" },
         ],
       },
       {
-        title: "Operations",
+        title: "Stores",
         items: [
-          { to: "/stores", label: "Stores", icon: "stores", hint: "Sales channels" },
-          { to: "/purchases", label: "Purchases", icon: "purchases", hint: "Supplier costs" },
-          { to: "/inventory", label: "Inventory", icon: "inventory", hint: "Stock movements" },
+          { to: "/woocommerce?tab=stores", label: "Connected stores", icon: "stores", hint: "REST API credentials" },
+          { to: "/woocommerce?tab=mappings", label: "Category mapping", icon: "connectors", hint: "Source to WooCommerce" },
         ],
       },
     ],
     feature: {
-      to: "/orders",
-      title: "Record an order",
-      text: "Deduct stock automatically and keep profit reporting in sync with every sale.",
-      cta: "Open orders",
-      icon: "orders",
+      to: "/woocommerce",
+      title: "Publish to WooCommerce",
+      text: "Queue products to one or many stores. Every publish is verified against the WooCommerce REST API before it is marked successful.",
+      cta: "Open WooCommerce",
+      icon: "stores",
     },
   },
   {
@@ -102,7 +101,6 @@ const MENU: MenuGroup[] = [
         title: "Insights",
         items: [
           { to: "/analytics", label: "Analytics", icon: "analytics", hint: "Catalog and prices" },
-          { to: "/pnl", label: "Profit & loss", icon: "pnl", hint: "Revenue vs cost" },
         ],
       },
     ],
@@ -122,7 +120,6 @@ const MENU: MenuGroup[] = [
       {
         title: "Platform",
         items: [
-          { to: "/integrations", label: "Integrations", icon: "integrations", hint: "POS and channels" },
           { to: "/api-keys", label: "API keys", icon: "api", hint: "Scoped credentials" },
           { to: "/billing", label: "Subscription", icon: "billing", hint: "Plan and usage" },
         ],
@@ -287,11 +284,11 @@ export function Layout() {
             <Icon name={mobileNav ? "close" : "menu"} size={18} />
           </button>
 
-          <Link to="/overview" className="topbar-brand" aria-label="Universal Scraper dashboard">
-            <span className="brand-mark">US</span>
+          <Link to="/overview" className="topbar-brand" aria-label="Kromeku dashboard">
+            <span className="brand-mark">KM</span>
             <span className="brand-text">
-              <span className="brand-name">Universal Scraper</span>
-              <span className="brand-sub">{tenant?.name ?? "Commerce platform"}</span>
+              <span className="brand-name">Kromeku</span>
+              <span className="brand-sub">{tenant?.name ?? "Workspace"}</span>
             </span>
           </Link>
 

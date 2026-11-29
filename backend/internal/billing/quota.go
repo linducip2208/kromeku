@@ -198,6 +198,24 @@ func (s *Service) EnsureSourceCapacity(ctx context.Context, tenantID string) err
 	return nil
 }
 
+// EnsureWooStoreCapacity enforces the WooCommerce store limit.
+func (s *Service) EnsureWooStoreCapacity(ctx context.Context, tenantID string) error {
+	e, err := s.ForTenant(ctx, tenantID)
+	if err != nil {
+		return err
+	}
+	var count int
+	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM woocommerce_stores WHERE tenant_id=?`, tenantID).Scan(&count); err != nil {
+		return err
+	}
+	if count >= e.MaxWooStores {
+		return apperr.WithDetails(apperr.New(402, "quota_exceeded",
+			fmt.Sprintf("WooCommerce store limit reached (%d). Upgrade your plan.", e.MaxWooStores)),
+			map[string]any{"metric": "woocommerce_stores", "used": count, "limit": e.MaxWooStores})
+	}
+	return nil
+}
+
 // EnsureSeatCapacity counts active users plus outstanding invitations.
 func (s *Service) EnsureSeatCapacity(ctx context.Context, tenantID string) error {
 	e, err := s.ForTenant(ctx, tenantID)

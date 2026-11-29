@@ -25,6 +25,7 @@ type Plan struct {
 	MaxProducts     int      `json:"max_products"`
 	MaxJobsPerMonth int      `json:"max_jobs_per_month"`
 	MaxSources      int      `json:"max_sources"`
+	MaxWooStores    int      `json:"max_woocommerce_stores"`
 	MaxSeats        int      `json:"max_seats"`
 	MonthlyCredits  int      `json:"monthly_credits"`
 	MaxConcurrent   int      `json:"max_concurrent_jobs"`
@@ -98,7 +99,7 @@ type Payment struct {
 // Plans lists the public plan catalogue.
 func (s *Service) Plans(ctx context.Context) ([]Plan, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, name, tier, price_monthly, price_yearly, currency,
-		max_products, max_jobs_per_month, max_sources, max_seats, monthly_credits,
+		max_products, max_jobs_per_month, max_sources, max_woocommerce_stores, max_seats, monthly_credits,
 		max_concurrent_jobs, api_rate_limit, storage_mb, features, is_public
 		FROM plans WHERE is_public=1 ORDER BY sort_order ASC, price_monthly ASC`)
 	if err != nil {
@@ -110,7 +111,7 @@ func (s *Service) Plans(ctx context.Context) ([]Plan, error) {
 		var p Plan
 		var features []byte
 		if err := rows.Scan(&p.ID, &p.Name, &p.Tier, &p.PriceMonthly, &p.PriceYearly, &p.Currency,
-			&p.MaxProducts, &p.MaxJobsPerMonth, &p.MaxSources, &p.MaxSeats, &p.MonthlyCredits,
+			&p.MaxProducts, &p.MaxJobsPerMonth, &p.MaxSources, &p.MaxWooStores, &p.MaxSeats, &p.MonthlyCredits,
 			&p.MaxConcurrent, &p.APIRateLimit, &p.StorageMB, &features, &p.IsPublic); err != nil {
 			return nil, err
 		}
@@ -124,11 +125,11 @@ func (s *Service) Plan(ctx context.Context, id string) (*Plan, error) {
 	var p Plan
 	var features []byte
 	err := s.db.QueryRowContext(ctx, `SELECT id, name, tier, price_monthly, price_yearly, currency,
-		max_products, max_jobs_per_month, max_sources, max_seats, monthly_credits,
+		max_products, max_jobs_per_month, max_sources, max_woocommerce_stores, max_seats, monthly_credits,
 		max_concurrent_jobs, api_rate_limit, storage_mb, features, is_public
 		FROM plans WHERE id=?`, id).
 		Scan(&p.ID, &p.Name, &p.Tier, &p.PriceMonthly, &p.PriceYearly, &p.Currency,
-			&p.MaxProducts, &p.MaxJobsPerMonth, &p.MaxSources, &p.MaxSeats, &p.MonthlyCredits,
+			&p.MaxProducts, &p.MaxJobsPerMonth, &p.MaxSources, &p.MaxWooStores, &p.MaxSeats, &p.MonthlyCredits,
 			&p.MaxConcurrent, &p.APIRateLimit, &p.StorageMB, &features, &p.IsPublic)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, apperr.NotFound("plan")

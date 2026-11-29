@@ -30,7 +30,7 @@ type Info struct {
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/legal", func(w http.ResponseWriter, req *http.Request) {
 		info := Info{
-			ProductName:   "Universal Scraper",
+			ProductName:   "Kromeku",
 			EntityName:    h.cfg.LegalEntityName,
 			Address:       h.cfg.LegalEntityAddress,
 			ContactEmail:  h.cfg.LegalContactEmail,
