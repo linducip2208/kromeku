@@ -18,7 +18,7 @@ The engineering score was already high. What was missing was the commercial shel
 
 | Check | Result |
 |---|---|
-| Go tests | 88 top-level tests / 10 test packages pass (incl. WooCommerce unit + mock-REST integration) |
+| Go tests | 96 top-level tests / 10 test packages pass (incl. WooCommerce unit + mock-REST integration) |
 | gosec | 0 issues |
 | govulncheck | 0 vulnerabilities in called code |
 | npm audit (`web`, `extension`, prod) | 0 vulnerabilities |

@@ -16,6 +16,7 @@ import (
 	"universalscraper/internal/billing"
 	"universalscraper/internal/extraction"
 	"universalscraper/internal/images"
+	"universalscraper/internal/planning"
 	"universalscraper/internal/queue"
 	"universalscraper/internal/transfer"
 	"universalscraper/internal/watchlist"
@@ -30,6 +31,7 @@ type Worker struct {
 	images   *images.Service
 	woo      *woocommerce.Service
 	watch    *watchlist.Service
+	planning *planning.Service
 	db       *sql.DB
 	log      *slog.Logger
 	workers  int
@@ -37,11 +39,11 @@ type Worker struct {
 	now      func() time.Time
 }
 
-func New(q *queue.Queue, extract *extraction.Service, billingSvc *billing.Service, transferSvc *transfer.Service, imageSvc *images.Service, woo *woocommerce.Service, watch *watchlist.Service, db *sql.DB, log *slog.Logger, workers int) *Worker {
+func New(q *queue.Queue, extract *extraction.Service, billingSvc *billing.Service, transferSvc *transfer.Service, imageSvc *images.Service, woo *woocommerce.Service, watch *watchlist.Service, plan *planning.Service, db *sql.DB, log *slog.Logger, workers int) *Worker {
 	if workers <= 0 {
 		workers = 4
 	}
-	return &Worker{q: q, extract: extract, billing: billingSvc, transfer: transferSvc, images: imageSvc, woo: woo, watch: watch, db: db, log: log, workers: workers, pollWait: 400 * time.Millisecond, now: time.Now}
+	return &Worker{q: q, extract: extract, billing: billingSvc, transfer: transferSvc, images: imageSvc, woo: woo, watch: watch, planning: plan, db: db, log: log, workers: workers, pollWait: 400 * time.Millisecond, now: time.Now}
 }
 
 // Run starts the pool and blocks until ctx is canceled. Every in-flight job
@@ -63,7 +65,7 @@ func (w *Worker) Run(ctx context.Context) error {
 }
 
 func (w *Worker) loop(ctx context.Context, workerID string) {
-	queues := []string{"extraction", "images", "imports", "exports", "sync", "billing", "maintenance", "default"}
+	queues := []string{"extraction", "images", "imports", "exports", "sync", "billing", "maintenance", "planning", "default"}
 	for {
 		select {
 		case <-ctx.Done():
@@ -138,6 +140,8 @@ func (w *Worker) process(ctx context.Context, job *queue.Job) {
 		result, err = w.handleWooPublish(jobCtx, job)
 	case "woo.sync":
 		result, err = w.handleWooPublish(jobCtx, job)
+	case "planning.dispatch":
+		result, err = w.handlePlanningDispatch(jobCtx, job)
 	default:
 		err = fmt.Errorf("unknown job type %q", job.Type)
 	}

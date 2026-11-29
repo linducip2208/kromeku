@@ -654,6 +654,7 @@ The invoice is still open. You can retry from %s or contact support if the probl
 	case "refunded":
 		_, _ = s.db.ExecContext(ctx, `UPDATE payments SET status='refunded', updated_at=UTC_TIMESTAMP(3) WHERE id=?`, paymentID)
 		_, _ = s.db.ExecContext(ctx, `UPDATE invoices SET status='void', updated_at=UTC_TIMESTAMP(3) WHERE id=? AND status='paid'`, invoiceID)
+		_, _ = s.db.ExecContext(ctx, `UPDATE addon_purchases SET status='refunded' WHERE invoice_id=? AND status='applied'`, invoiceID)
 		_, _ = s.db.ExecContext(ctx, `INSERT INTO notifications (id, tenant_id, kind, title, body, level, created_at)
 			VALUES (?,?,'payment','Payment refunded','A payment was refunded. Contact support if this is unexpected.','warning',UTC_TIMESTAMP(3))`,
 			ids.New(), tenantID)
@@ -704,6 +705,9 @@ func (s *Service) markPaid(ctx context.Context, invoiceID, tenantID, paymentID s
 			if err := s.activatePlanInTx(ctx, tx, tenantID, planID, interval, provider, invoiceID); err != nil {
 				return err
 			}
+		}
+		if err := s.applyAddonsTx(ctx, tx, tenantID, invoiceID); err != nil {
+			return err
 		}
 		return nil
 	})

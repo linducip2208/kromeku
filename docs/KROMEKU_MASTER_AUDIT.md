@@ -76,7 +76,7 @@ Removed from navigation, kept for data compatibility and direct URLs: `/orders`,
 
 - `go build ./...` — pass
 - `go vet ./...` — pass
-- `go test ./... -count=1` - 88 top-level tests across 10 test packages, pass
+- `go test ./... -count=1` - 96 top-level tests across 10 test packages, pass
 - `gosec ./...` — 0 issues (89 files, 22 123 lines)
 - `govulncheck ./...` — 0 vulnerabilities affecting called code
 - `npm run build` (web) — pass; `tsc --noEmit` — pass; lint 0 errors (2 fast-refresh warnings)

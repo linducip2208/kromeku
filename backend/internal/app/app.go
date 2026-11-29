@@ -37,6 +37,7 @@ import (
 	"universalscraper/internal/mail"
 	"universalscraper/internal/metrics"
 	"universalscraper/internal/notifications"
+	"universalscraper/internal/planning"
 	"universalscraper/internal/platform"
 	"universalscraper/internal/products"
 	"universalscraper/internal/queue"
@@ -69,6 +70,7 @@ type App struct {
 	Commerce *commerce.Service
 	Woo      *woocommerce.Service
 	Watch    *watchlist.Service
+	Planning *planning.Service
 	handler  http.Handler
 }
 
@@ -126,7 +128,11 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 			log.Warn("enqueue auto sync", "error", err, "tenant", tenantID, "product", productID)
 		}
 	})
-	wrk := worker.New(queueSvc, extractSvc, billingSvc, transferSvc, imageSvc, wooSvc, watchSvc, db, log, cfg.WorkerCount)
+	planningSvc := planning.NewService(db, billingSvc, func(ctx context.Context, tenantID string, storeIDs, productIDs []string, status string) (int, error) {
+		queued, _, err := wooSvc.EnqueuePublish(ctx, tenantID, storeIDs, productIDs, status)
+		return queued, err
+	})
+	wrk := worker.New(queueSvc, extractSvc, billingSvc, transferSvc, imageSvc, wooSvc, watchSvc, planningSvc, db, log, cfg.WorkerCount)
 	productSvc.SetImageHook(func(ctx context.Context, tenantID, productID string, urls []string) {
 		var raw []byte
 		if err := db.QueryRowContext(ctx, `SELECT setting_value FROM settings WHERE tenant_id=? AND setting_key='image_mirroring'`, tenantID).Scan(&raw); err != nil {
@@ -164,7 +170,7 @@ func New(ctx context.Context, cfg *config.Config, log *slog.Logger) (*App, error
 	}
 	a := &App{Cfg: cfg, Log: log, DB: db, Queue: queueSvc, Auth: authSvc, Billing: billingSvc,
 		Products: productSvc, Extract: extractSvc, Registry: registry, Worker: wrk, Transfer: transferSvc,
-		Store: store, Commerce: commerceSvc, Woo: wooSvc, Watch: watchSvc}
+		Store: store, Commerce: commerceSvc, Woo: wooSvc, Watch: watchSvc, Planning: planningSvc}
 	a.handler = a.buildRouter()
 	return a, nil
 }
@@ -200,6 +206,7 @@ func (a *App) buildRouter() http.Handler {
 	extHandler := extension.NewHandler(a.Auth, a.Billing, a.DB, a.Registry, cfg)
 	wooHandler := woocommerce.NewHandler(a.Woo, a.DB)
 	watchHandler := watchlist.NewHandler(a.Watch)
+	planningHandler := planning.NewHandler(a.Planning, a.DB)
 	billingHandler := billing.NewHandler(a.Billing, a.DB)
 	platformHandler := platform.NewHandler(a.DB, a.Billing, a.Queue)
 	notifHandler := notifications.NewHandler(a.DB)
@@ -287,6 +294,10 @@ func (a *App) buildRouter() http.Handler {
 		pr.Group(func(g chi.Router) {
 			g.Use(httpapi.RequireScopeForMethod("exports:read", "exports:write"))
 			transferHandler.ExportRoutes(g)
+		})
+		pr.Group(func(g chi.Router) {
+			g.Use(httpapi.RequireScopeForMethod("planning:read", "planning:write"))
+			planningHandler.Routes(g)
 		})
 		pr.Group(func(g chi.Router) {
 			g.Use(httpapi.RequireScopeForMethod("analytics:read", "analytics:read"))

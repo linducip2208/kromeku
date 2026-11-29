@@ -177,21 +177,29 @@ The secret is encrypted with AES-256-GCM at rest. Recovery codes are stored as S
 
 ## 4. Users, invitations, organization
 
-| Method | Path | Role | Description |
+| Method | Path | Permission | Description |
 |---|---|---|---|
 | GET | `/users` | any user | `{ users, invitations }` |
-| POST | `/users` | admin | Create a user with a temporary password |
-| PATCH | `/users/{id}` | admin | `{ name?, role?, status? }` |
-| DELETE | `/users/{id}` | admin | Disable user (revokes sessions) |
+| POST | `/users` | `users:manage` | Create a user with a temporary password |
+| PATCH | `/users/{id}` | `users:manage` | `{ name?, role?, status? }` |
+| DELETE | `/users/{id}` | `users:manage` | Disable user (revokes sessions) |
 | POST | `/users/{id}/transfer-owner` | owner | Promote target to owner; caller becomes admin. Stored role is re-checked. |
-| GET | `/users/invitations` | admin | Pending invitations |
-| POST | `/users/invitations` | admin | `{ email, role }`; returns `accept_url` + `invite_token` once |
-| DELETE | `/users/invitations/{id}` | admin | Revoke |
+| GET | `/users/invitations` | `users:manage` | Pending invitations |
+| POST | `/users/invitations` | `users:manage` | `{ email, role }`; returns `accept_url` + `invite_token` once |
+| DELETE | `/users/invitations/{id}` | `users:manage` | Revoke |
+| GET | `/roles` | any user | Five built-in roles + effective permissions + member count |
+| GET | `/permissions` | any user | Permission catalogue grouped for the matrix UI |
+| PATCH | `/roles/{key}` | `users:manage` | `{ permissions: [...] }`; owner is immutable (`409 role_immutable`) |
 | GET | `/organization` | any user | `{ organization, entitlements }` |
-| PATCH | `/organization` | admin | Profile/currency/timezone |
-| POST | `/organization/onboarding/complete` | admin | Marks onboarding complete |
+| PATCH | `/organization` | `settings:manage` | Profile/currency/timezone |
+| POST | `/organization/onboarding/complete` | `settings:manage` | Marks onboarding complete |
 
-Roles: `admin`, `manager`, `analyst`, `viewer` (owner is implicit). Seat quota enforced.
+Roles: `owner`, `admin`, `manager`, `analyst`, `viewer`. Each non-owner role can be
+tuned per tenant; the owner always holds `*`. Permission changes take effect on
+the next request (30 s cache) and are intersected with API-key/extension scopes,
+so a demotion cannot be bypassed with an old credential. Per-store access lives
+under WooCommerce (`/woocommerce/stores/{id}/access`): a member with at least one
+grant only sees those stores; no grant means workspace-wide access.
 
 ## 5. Products & taxonomy
 
@@ -352,9 +360,13 @@ Writable settings: `default_currency`, `default_timezone`, `image_mirroring`, `a
 |---|---|---|
 | GET | `/plans` | Public plans |
 | GET | `/billing/config` | `{ tax_rate_percent }` for checkout display |
-| GET | `/subscriptions` | `{ subscription, entitlements, credits_balance }` |
+| GET | `/subscriptions` | `{ subscription, entitlements, credits_balance, billing_credit_balance }` |
+| GET | `/billing/change-preview?plan_id=&interval=` | Proration preview: unused time, account credit, tax and total |
 | POST | `/subscriptions/checkout` | `{ plan_id, interval: monthly|yearly, provider: manual|midtrans|xendit|hmac }` |
 | POST | `/subscriptions/cancel` | Cancel at period end |
+| GET | `/billing/credits` | Money-credit ledger + credit notes |
+| GET | `/billing/addons` | Active credit top-up packs |
+| POST | `/billing/addons/checkout` | `{ addon_id, quantity, provider }` → one-time invoice |
 | GET | `/invoices` | Tenant invoices |
 | GET | `/invoices/{id}` | Invoice with items/payments |
 | GET | `/invoices/{id}/pdf` | Generated PDF attachment |
@@ -365,9 +377,18 @@ Writable settings: `default_currency`, `default_timezone`, `image_mirroring`, `a
 Checkout behavior:
 
 - Free plan → immediate switch, no invoice.
-- Upgrade → invoice created, plan activates only after a verified payment.
-- Downgrade/lateral → `scheduled: true`, applied at period end.
+- Upgrade → invoice created, plan activates only after a verified payment. The
+  unused value of the current period is applied as credit (proration), plus any
+  money credit on the account; tax is calculated on the net amount.
+- Downgrade/lateral → `scheduled: true`, applied at period end. No proration is
+  granted because the current period is fully consumed.
 - Already on the same plan/interval → `409 already_subscribed`.
+- Credit top-ups → ordinary invoice with no plan. Credits are granted inside the
+  same transaction that marks the invoice paid, so they cannot be granted twice.
+- Money credit (`billing_credits`) is separate from scraping credits
+  (`credit_ledger`) and is consumed automatically by the next renewal invoice.
+- Platform admins can issue a credit note with
+  `POST /platform/credit-notes { tenant_id, amount, reason, currency? }`.
 
 ### `POST /webhooks/payments/{provider}` — public, signature required
 
@@ -405,6 +426,8 @@ Events are idempotent per `(provider, event_id)`. Amount and currency must match
 | GET | `/platform/invoices` | All invoices |
 | GET | `/platform/payments?status=pending` | Payment verification queue |
 | POST | `/platform/payments/{id}/verify` | `{ tenant_id, evidence }` — audited |
+| POST | `/platform/credit-notes` | `{ tenant_id, amount, reason, currency?, invoice_id? }` — audited |
+| GET | `/platform/credit-notes?tenant_id=` | Credit notes + money-credit balance |
 | GET | `/platform/plans` | Full catalogue, including hidden plans |
 | PATCH | `/platform/plans/{id}` | Edit price, limits, features, visibility; flushes entitlement cache |
 | GET | `/platform/system` | DB/queue/webhook health counters |
@@ -495,3 +518,35 @@ Preflight response items contain `ready`, `variable`, `variant_count`, `errors` 
 An hourly `watch.refresh` job enqueues re-extraction for due watches; a price/stock change creates a `watch` notification and triggers auto-sync for stores with `auto_sync=true` that already map the product.
 
 Price snapshots are written on create, on extraction changes, and on manual price/stock edits. Maintenance purges price history older than 730 days and adapter health older than 180 days.
+
+## 20. Planning
+
+All planning endpoints require `planning:read` (GET) or `planning:write` (writes).
+Campaigns and tasks are available on every plan; scheduled publishing requires
+the `publish_scheduling` feature (Pro and above) and returns `402
+plan_feature_required` otherwise.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/planning/summary` | `{ scheduled, open_tasks, overdue_tasks, active_campaigns }` |
+| GET | `/planning/campaigns?status=` | Campaigns with product/published counts |
+| POST | `/planning/campaigns` | `{ name, description?, status?, starts_on?, ends_on?, target_store_id?, target_margin_pct? }` |
+| GET | `/planning/campaigns/{id}` | Campaign + products |
+| PATCH | `/planning/campaigns/{id}` | Update fields |
+| DELETE | `/planning/campaigns/{id}` | Delete campaign (membership cascades) |
+| POST | `/planning/campaigns/{id}/products` | `{ product_ids: [...] }` (max 500) |
+| DELETE | `/planning/campaigns/{id}/products/{productID}` | Remove one product |
+| GET | `/planning/schedules?status=&limit=` | Scheduled publishes with product/store names |
+| POST | `/planning/schedules` | `{ product_id, store_id, campaign_id?, run_at }` (RFC3339) |
+| PATCH | `/planning/schedules/{id}` | `{ run_at }` to reschedule, or `{ status: "canceled" }` |
+| DELETE | `/planning/schedules/{id}` | Cancel |
+| GET | `/planning/tasks?status=&assignee=me` | Tasks with assignee names |
+| POST | `/planning/tasks` | `{ title, description?, assignee_id?, due_at?, priority? }` |
+| PATCH | `/planning/tasks/{id}` | Update or set `{ status: "done" }` |
+| DELETE | `/planning/tasks/{id}` | Delete |
+
+A `planning.dispatch` job runs every two minutes. It claims due schedules
+(`scheduled ? queued`) with an atomic status transition, enqueues `woo.publish`
+through the normal publisher, and reconciles `queued ? done/failed` using the
+WooCommerce product mapping ledger. Publishing therefore keeps the same
+preflight, publish lock and retry behaviour as a manual publish.

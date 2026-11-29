@@ -849,3 +849,76 @@ export interface Paginated<T> {
   data: T[];
   meta?: Meta;
 }
+
+export interface PlanningSummary {
+  scheduled: number;
+  open_tasks: number;
+  overdue_tasks: number;
+  active_campaigns: number;
+}
+
+export interface PublishSchedule {
+  id: string;
+  product_id: string;
+  product_title: string;
+  store_id: string;
+  store_name: string;
+  campaign_id?: string;
+  campaign_name?: string;
+  run_at: string;
+  status: string;
+  attempts: number;
+  last_error?: string;
+  created_at: string;
+}
+
+export interface CampaignItem {
+  campaign_id?: string;
+  product_id: string;
+  title: string;
+  price: number;
+  currency: string;
+  status: string;
+  target_price?: number;
+  note: string;
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+  starts_on?: string;
+  ends_on?: string;
+  target_store_id?: string;
+  target_margin_pct: number;
+  product_count: number;
+  published_count: number;
+  created_at: string;
+  updated_at: string;
+  products?: CampaignItem[];
+}
+
+export interface PlanningTask {
+  id: string;
+  title: string;
+  description: string;
+  entity_type?: string;
+  entity_id?: string;
+  assignee_id?: string;
+  assignee?: string;
+  due_at?: string;
+  priority: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Addon {
+  id: string;
+  name: string;
+  description: string;
+  credits: number;
+  price: number;
+  currency: string;
+}

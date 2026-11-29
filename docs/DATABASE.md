@@ -25,6 +25,10 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 | `0015_unpublish.sql` | `unpublished` status for WooCommerce product mappings |
 | `0016_watchlist_autosync.sql` | woocommerce_stores.auto_sync, product_watches |
 | `0017_plan_feature_truth.sql` | plan features: replace unimplemented `sso`/`scheduled_sync` with real `auto_sync` |
+| `0018_rbac.sql` | tenant_roles (per-tenant permission overrides), store_access |
+| `0019_billing_credits.sql` | billing_credits, credit_notes, invoices.credit_applied |
+| `0020_planning.sql` | campaigns, campaign_products, publish_schedules, tasks; adds `publish_scheduling` to paid plans |
+| `0021_addons.sql` | addons catalogue, addon_purchases |
 
 ## 2. Entity groups
 

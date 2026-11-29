@@ -30,6 +30,8 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/billing/config", h.config)
 	r.Get("/billing/change-preview", h.changePreview)
 	r.Get("/billing/credits", h.billingCredits)
+	r.Get("/billing/addons", h.addons)
+	r.With(httpapi.RequirePermission("billing:manage")).Post("/billing/addons/checkout", h.checkoutAddon)
 	r.Get("/subscriptions", h.subscription)
 	r.With(httpapi.RequirePermission("billing:manage")).Post("/subscriptions/checkout", h.checkout)
 	r.With(httpapi.RequirePermission("billing:manage")).Post("/subscriptions/cancel", h.cancel)
@@ -224,6 +226,33 @@ func (h *Handler) credits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.OK(w, r, map[string]any{"balance": balance, "entries": history}, nil)
+}
+
+func (h *Handler) addons(w http.ResponseWriter, r *http.Request) {
+	list, err := h.svc.Addons(r.Context())
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, list, nil)
+}
+
+func (h *Handler) checkoutAddon(w http.ResponseWriter, r *http.Request) {
+	var in AddonCheckoutInput
+	if err := httpx.DecodeJSON(w, r, &in, 16<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	p := identity.Must(r.Context())
+	res, err := h.svc.CheckoutAddon(r.Context(), p.TenantID, p.UserID, p.Email, p.Name, in)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.Write(r.Context(), h.db, r, "billing.addon_checkout", "invoice", invoiceID(res.Invoice), map[string]any{
+		"addon_id": in.AddonID, "quantity": in.Quantity,
+	})
+	httpx.Created(w, r, res)
 }
 
 func (h *Handler) webhook(w http.ResponseWriter, r *http.Request) {

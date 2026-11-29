@@ -21,6 +21,7 @@ import { BillingPage } from "./pages/Billing";
 import { SettingsPage, UsersPage } from "./pages/Governance";
 import { ExtensionPage } from "./pages/Extension";
 import { WooCommercePage } from "./pages/WooCommerce";
+import { PlanningPage } from "./pages/Planning";
 import { PlatformPage } from "./pages/Platform";
 import { NotFoundPage, OnboardingPage } from "./pages/Onboarding";
 
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="/history" element={<HistoryPage />} />
         <Route path="/stores" element={<StoresPage />} />
         <Route path="/woocommerce" element={<WooCommercePage />} />
+        <Route path="/planning" element={<PlanningPage />} />
         <Route path="/orders" element={<OrdersPage />} />
         <Route path="/purchases" element={<PurchasesPage />} />
         <Route path="/sales" element={<SalesPage />} />

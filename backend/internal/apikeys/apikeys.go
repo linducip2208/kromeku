@@ -25,6 +25,7 @@ var allowedScopes = map[string]bool{
 	"analytics:read": true, "sources:read": true, "sources:write": true,
 	"imports:read": true, "imports:write": true, "exports:read": true, "exports:write": true,
 	"commerce:read": true, "commerce:write": true,
+	"planning:read": true, "planning:write": true,
 }
 
 type APIKey struct {

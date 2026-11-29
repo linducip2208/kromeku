@@ -33,6 +33,7 @@ func (w *Worker) enqueueDue(ctx context.Context) {
 	now := time.Now().UTC()
 	day := now.Format("2006-01-02")
 	hour := now.Format("2006-01-02-15")
+	minute := now.Format("2006-01-02-15-04")
 	if _, _, err := w.q.Enqueue(ctx, queue.EnqueueInput{
 		TenantID: systemTenant, Queue: "billing", Type: "billing.lifecycle",
 		Payload: map[string]any{"date": day}, MaxAttempts: 3,
@@ -60,6 +61,13 @@ func (w *Worker) enqueueDue(ctx context.Context) {
 		IdempotencyKey: "watch.refresh:" + hour,
 	}); err != nil {
 		w.log.Warn("schedule watch refresh", "error", err)
+	}
+	if _, _, err := w.q.Enqueue(ctx, queue.EnqueueInput{
+		TenantID: systemTenant, Queue: "planning", Type: "planning.dispatch",
+		Payload: map[string]any{"minute": minute}, MaxAttempts: 2,
+		IdempotencyKey: "planning.dispatch:" + minute,
+	}); err != nil {
+		w.log.Warn("schedule planning dispatch", "error", err)
 	}
 	if n, err := w.q.RecoverStale(ctx, 10*time.Minute); err == nil && n > 0 {
 		w.log.Warn("recovered stale jobs", "count", n)
@@ -198,6 +206,21 @@ func (w *Worker) handleSync(ctx context.Context, job *queue.Job) (any, error) {
 		queued += len(urls)
 	}
 	return map[string]any{"tenants": len(tenants), "queued": queued, "skipped": skipped}, nil
+}
+
+// handlePlanningDispatch queues every publish schedule that is due.
+func (w *Worker) handlePlanningDispatch(ctx context.Context, job *queue.Job) (any, error) {
+	if w.planning == nil {
+		return map[string]int{}, nil
+	}
+	res, err := w.planning.DispatchDue(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if res["queued"] > 0 || res["failed"] > 0 {
+		w.log.Info("planning dispatch", "queued", res["queued"], "failed", res["failed"], "done", res["done"])
+	}
+	return res, nil
 }
 
 // handleWatchRefresh enqueues re-extraction for due watchlist products.

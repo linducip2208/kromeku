@@ -216,7 +216,7 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Go tests | **88 top-level tests / 10 test packages pass** |
+| Go tests | **96 top-level tests / 10 test packages pass** |
 | WooCommerce unit tests | 19 pass |
 | WooCommerce integration test | pass (MySQL + httptest) |
 | Extension Vitest | **29 pass / 4 files** |
@@ -275,7 +275,7 @@ Ready for a controlled pilot on a single API instance + MySQL 8:
 | Category | Score | Basis |
 |---|---|---|
 | Architecture | 9/10 | Clear packages, DI, queue, tenant boundaries; legacy modules retained |
-| Go backend | 9/10 | Builds, vet, 88 tests, scanners clean |
+| Go backend | 9/10 | Builds, vet, 96 tests, scanners clean |
 | Scraper engine | 8.5/10 | Multi-strategy extraction + fixtures; listing backend limited |
 | Marketplace adapters | 7/10 | 7 adapters, fixtures only, no live verification |
 | Chrome extension | 8.5/10 | 29 tests, Shopee embedded-state reader, recovery/idempotency; broad permissions, no live E2E |

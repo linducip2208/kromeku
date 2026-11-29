@@ -150,6 +150,34 @@ const MENU: MenuGroup[] = [
     },
   },
   {
+    key: "planning",
+    label: "Planning",
+    icon: "exports",
+    columns: [
+      {
+        title: "Launch calendar",
+        items: [
+          { to: "/planning", label: "Publish calendar", icon: "jobs", hint: "Schedule products per store" },
+          { to: "/planning?tab=campaigns", label: "Campaigns", icon: "exports", hint: "Group products for a launch" },
+        ],
+      },
+      {
+        title: "Team",
+        items: [
+          { to: "/planning?tab=tasks", label: "Tasks", icon: "users", hint: "Assign and track work" },
+          { to: "/watchlist", label: "Price monitoring", icon: "history", hint: "Watchlist alerts" },
+        ],
+      },
+    ],
+    feature: {
+      to: "/planning",
+      title: "Plan the next launch",
+      text: "Group products into a campaign, schedule the publish time per store and assign the review work to your team.",
+      cta: "Open planning",
+      icon: "exports",
+    },
+  },
+  {
     key: "management",
     label: "Management",
     icon: "settings",

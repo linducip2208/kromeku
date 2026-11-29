@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { fmtBytes, fmtDate, fmtDateTime, fmtMoney, fmtNumber, statusTone } from "../lib/format";
-import type { BillingPreview, CheckoutResult, CreditEntry, Entitlements, Invoice, Payment, Plan, SubscriptionView, UsageSummary } from "../lib/types";
+import type { Addon, BillingPreview, CheckoutResult, CreditEntry, Entitlements, Invoice, Payment, Plan, SubscriptionView, UsageSummary } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, CopyButton, DataTable, EmptyState, Field, Kpi, Modal, PageHeader, ProgressBar } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -16,6 +16,7 @@ export function BillingPage() {
   const invoices = useQuery<Invoice[]>("/invoices?per_page=25");
   const payments = useQuery<Payment[]>("/payments?per_page=25");
   const billingConfig = useQuery<{ tax_rate_percent: number }>("/billing/config");
+  const addons = useQuery<Addon[]>("/billing/addons");
 
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
   const [interval, setInterval] = useState<"monthly" | "yearly">("monthly");
@@ -26,6 +27,8 @@ export function BillingPage() {
   const [invoiceDetail, setInvoiceDetail] = useState<Invoice | null>(null);
   const [preview, setPreview] = useState<BillingPreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
+  const [topup, setTopup] = useState<Addon | null>(null);
+  const [topupQty, setTopupQty] = useState(1);
 
   useEffect(() => {
     if (!checkoutPlan) {
@@ -63,6 +66,29 @@ export function BillingPage() {
       usage.reload();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Checkout failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startTopup = async () => {
+    if (!topup) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.post<CheckoutResult>("/billing/addons/checkout", {
+        addon_id: topup.id,
+        quantity: topupQty,
+        provider,
+      });
+      setResult(res.data);
+      setTopup(null);
+      setTopupQty(1);
+      subscription.reload();
+      invoices.reload();
+      usage.reload();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Top-up failed");
     } finally {
       setBusy(false);
     }
@@ -160,6 +186,27 @@ export function BillingPage() {
           })}
         </div>
       </Card>
+
+      {(addons.data?.length ?? 0) > 0 && (
+        <Card title="Credit top-ups" subtitle="One-time packs. Credits are added after a verified payment and never expire with the plan." style={{ marginTop: 16 }}>
+          <div className="plan-grid">
+            {(addons.data ?? []).map((addon) => (
+              <div className="plan-card" key={addon.id}>
+                <div className="row-between">
+                  <span className="plan-name">{addon.name}</span>
+                  <Badge tone="accent">+{fmtNumber(addon.credits)}</Badge>
+                </div>
+                <div className="plan-price">
+                  {fmtMoney(addon.price, addon.currency)}
+                  <span> one-time</span>
+                </div>
+                <p className="muted small" style={{ minHeight: 34 }}>{addon.description}</p>
+                <Button variant="primary" onClick={() => { setError(null); setTopup(addon); setTopupQty(1); }}>Buy credits</Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-side" style={{ marginTop: 16 }}>
         <Card title="Invoices" padded={false}>
@@ -300,6 +347,34 @@ export function BillingPage() {
           <p className="muted tiny">
             Yearly billing is prepaid for twelve months. Downgrades take effect at the end of the current period.
           </p>
+        </div>
+      </Modal>
+
+      <Modal open={!!topup} onClose={() => setTopup(null)} title={`Buy ${topup?.name ?? "credits"}`}
+        description="A one-time invoice. Credits appear in the balance as soon as a payment is verified."
+        footer={<><Button onClick={() => setTopup(null)}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void startTopup()}>Create invoice</Button></>}>
+        {error && <div className="error-state" style={{ marginBottom: 12 }}><div><strong>Top-up failed</strong><p>{error}</p></div></div>}
+        <div className="stack">
+          <Field label="Packs" hint={`${fmtNumber(topup?.credits ?? 0)} credits per pack`}>
+            <select className="select" value={topupQty} onChange={(e) => setTopupQty(Number(e.target.value))}>
+              {[1, 2, 3, 5, 10].map((n) => <option key={n} value={n}>{n} pack{n > 1 ? "s" : ""}</option>)}
+            </select>
+          </Field>
+          <Field label="Payment provider">
+            <select className="select" value={provider} onChange={(e) => setProvider(e.target.value)}>
+              <option value="manual">Manual bank transfer (verified by platform admin)</option>
+              <option value="midtrans">Midtrans</option>
+              <option value="xendit">Xendit</option>
+              <option value="hmac">Signed webhook bridge</option>
+            </select>
+          </Field>
+          <div className="info-tile">
+            <span>Total</span>
+            <strong>{topup ? fmtMoney(Math.round(topup.price * topupQty * (1 + (billingConfig.data?.tax_rate_percent ?? 0) / 100)), topup.currency) : "—"}</strong>
+            <p className="muted tiny" style={{ marginTop: 4 }}>
+              {fmtNumber((topup?.credits ?? 0) * topupQty)} credits · tax follows the workspace configuration
+            </p>
+          </div>
         </div>
       </Modal>
 
