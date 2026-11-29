@@ -31,6 +31,7 @@ type Store struct {
 	DefaultStatus   string     `json:"default_status"`
 	PriceMarkupPct  float64    `json:"price_markup_pct"`
 	PriceRounding   int        `json:"price_rounding"`
+	AutoSync        bool       `json:"auto_sync"`
 	CredentialsSet  bool       `json:"credentials_set"`
 	LastCheckedAt   *time.Time `json:"last_checked_at,omitempty"`
 	LastError       string     `json:"last_error,omitempty"`
@@ -53,6 +54,7 @@ type StoreInput struct {
 	DefaultStatus   string   `json:"default_status,omitempty"`
 	PriceMarkupPct  *float64 `json:"price_markup_pct,omitempty"`
 	PriceRounding   *int     `json:"price_rounding,omitempty"`
+	AutoSync        *bool    `json:"auto_sync,omitempty"`
 }
 
 type ProductMap struct {
@@ -113,7 +115,7 @@ func NewService(db *sql.DB, cipher *security.Cipher, billingSvc *billing.Service
 }
 
 const storeCols = `id, name, base_url, status, verify_ssl, api_version, sync_price, sync_stock,
-	sync_description, sync_images, default_status, price_markup_pct, price_rounding,
+	sync_description, sync_images, default_status, price_markup_pct, price_rounding, auto_sync,
 	last_checked_at, COALESCE(last_error,''), created_at, updated_at`
 
 func scanStore(row interface{ Scan(...any) error }) (*Store, error) {
@@ -121,7 +123,7 @@ func scanStore(row interface{ Scan(...any) error }) (*Store, error) {
 	var checked sql.NullTime
 	if err := row.Scan(&s.ID, &s.Name, &s.BaseURL, &s.Status, &s.VerifySSL, &s.APIVersion,
 		&s.SyncPrice, &s.SyncStock, &s.SyncDescription, &s.SyncImages, &s.DefaultStatus,
-		&s.PriceMarkupPct, &s.PriceRounding,
+		&s.PriceMarkupPct, &s.PriceRounding, &s.AutoSync,
 		&checked, &s.LastError, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -203,11 +205,12 @@ func (s *Service) CreateStore(ctx context.Context, tenantID string, in StoreInpu
 	_, err = s.db.ExecContext(ctx, `INSERT INTO woocommerce_stores
 		(id, tenant_id, name, base_url, consumer_key, consumer_secret, status, verify_ssl, api_version,
 		 sync_price, sync_stock, sync_description, sync_images, default_status, price_markup_pct, price_rounding,
-		 created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		 auto_sync, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, tenantID, in.Name, strings.TrimRight(strings.TrimSpace(in.BaseURL), "/"), key, secret,
 		status, verify, apiVersion(in.APIVersion), boolOr(in.SyncPrice, true), boolOr(in.SyncStock, true),
-		boolOr(in.SyncDescription, false), boolOr(in.SyncImages, false), defaultStatus, markup, rounding, now, now)
+		boolOr(in.SyncDescription, false), boolOr(in.SyncImages, false), defaultStatus, markup, rounding,
+		boolOr(in.AutoSync, false), now, now)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "duplicate") {
 			return nil, apperr.New(409, "store_name_taken", "A WooCommerce store with this name already exists")
@@ -303,6 +306,10 @@ func (s *Service) UpdateStore(ctx context.Context, tenantID, id string, in Store
 		}
 		sets = append(sets, "price_rounding=?")
 		args = append(args, *in.PriceRounding)
+	}
+	if in.AutoSync != nil {
+		sets = append(sets, "auto_sync=?")
+		args = append(args, *in.AutoSync)
 	}
 	if len(sets) == 0 {
 		return s.GetStore(ctx, tenantID, id)
@@ -789,6 +796,40 @@ func (s *Service) EnqueuePublish(ctx context.Context, tenantID string, storeIDs,
 		}
 	}
 	return queued, skipped, nil
+}
+
+// EnqueueAutoSync queues an update for every auto-sync store where this product
+// is already mapped. New products are not auto-published.
+func (s *Service) EnqueueAutoSync(ctx context.Context, tenantID, productID string) (int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.store_id FROM woocommerce_product_map m
+		JOIN woocommerce_stores st ON st.id = m.store_id AND st.tenant_id = m.tenant_id
+		WHERE m.tenant_id=? AND m.product_id=? AND m.remote_id IS NOT NULL
+		AND m.status IN ('published','updated') AND st.auto_sync=1 AND st.status='active'`,
+		tenantID, productID)
+	if err != nil {
+		return 0, err
+	}
+	stores := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err == nil {
+			stores = append(stores, id)
+		}
+	}
+	_ = rows.Close()
+	queued := 0
+	for _, storeID := range stores {
+		key := fmt.Sprintf("woo.autosync:%s:%s:%d", storeID, productID, time.Now().Unix()/60)
+		if _, _, err := s.queue.Enqueue(ctx, queue.EnqueueInput{
+			TenantID: tenantID, Queue: "publishing", Type: "woo.sync", MaxAttempts: 3,
+			Payload:        map[string]any{"store_id": storeID, "product_id": productID},
+			IdempotencyKey: key,
+		}); err != nil {
+			return queued, err
+		}
+		queued++
+	}
+	return queued, nil
 }
 
 // EnqueueSync queues updates only for products already mapped to the store, so

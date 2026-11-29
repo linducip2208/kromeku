@@ -18,6 +18,7 @@ import (
 	"universalscraper/internal/images"
 	"universalscraper/internal/queue"
 	"universalscraper/internal/transfer"
+	"universalscraper/internal/watchlist"
 	"universalscraper/internal/woocommerce"
 )
 
@@ -28,6 +29,7 @@ type Worker struct {
 	transfer *transfer.Service
 	images   *images.Service
 	woo      *woocommerce.Service
+	watch    *watchlist.Service
 	db       *sql.DB
 	log      *slog.Logger
 	workers  int
@@ -35,11 +37,11 @@ type Worker struct {
 	now      func() time.Time
 }
 
-func New(q *queue.Queue, extract *extraction.Service, billingSvc *billing.Service, transferSvc *transfer.Service, imageSvc *images.Service, woo *woocommerce.Service, db *sql.DB, log *slog.Logger, workers int) *Worker {
+func New(q *queue.Queue, extract *extraction.Service, billingSvc *billing.Service, transferSvc *transfer.Service, imageSvc *images.Service, woo *woocommerce.Service, watch *watchlist.Service, db *sql.DB, log *slog.Logger, workers int) *Worker {
 	if workers <= 0 {
 		workers = 4
 	}
-	return &Worker{q: q, extract: extract, billing: billingSvc, transfer: transferSvc, images: imageSvc, woo: woo, db: db, log: log, workers: workers, pollWait: 400 * time.Millisecond, now: time.Now}
+	return &Worker{q: q, extract: extract, billing: billingSvc, transfer: transferSvc, images: imageSvc, woo: woo, watch: watch, db: db, log: log, workers: workers, pollWait: 400 * time.Millisecond, now: time.Now}
 }
 
 // Run starts the pool and blocks until ctx is canceled. Every in-flight job
@@ -130,6 +132,8 @@ func (w *Worker) process(ctx context.Context, job *queue.Job) {
 		result, err = w.handleMaintenance(jobCtx, job)
 	case "sync.products":
 		result, err = w.handleSync(jobCtx, job)
+	case "watch.refresh":
+		result, err = w.handleWatchRefresh(jobCtx, job)
 	case "woo.publish":
 		result, err = w.handleWooPublish(jobCtx, job)
 	case "woo.sync":

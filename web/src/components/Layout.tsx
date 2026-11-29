@@ -39,6 +39,7 @@ const MENU: MenuGroup[] = [
         items: [
           { to: "/products", label: "Products", icon: "products", hint: "Normalized catalog" },
           { to: "/review", label: "Review queue", icon: "alert", hint: "Fix before publish" },
+          { to: "/watchlist", label: "Watchlist", icon: "history", hint: "Scheduled price/stock checks" },
           { to: "/sources", label: "Sources", icon: "sources", hint: "Stores and selectors" },
           { to: "/connectors", label: "Connectors", icon: "connectors", hint: "Supported platforms" },
         ],

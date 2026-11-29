@@ -21,6 +21,7 @@ Prinsip: tidak menembus CAPTCHA/anti-bot; pengambilan data tetap dari halaman pu
 | 3.6 Variable product publishing | Selesai terhadap mock; real store belum diverifikasi |
 | 4 Onboarding wizard | Diperbarui dengan langkah WooCommerce, review, publish |
 | 4 Job center | Sudah ada retry/cancel/pause |
+| 4 Watchlist + auto-sync + remote diff | Selesai (hourly watch refresh, notification, auto-sync per store, read-only diff) |
 | 4 Rollback/unpublish | Selesai: remote product kembali ke draft, mapping `unpublished` |
 
 ## 1. Kondisi saat ini (jujur)

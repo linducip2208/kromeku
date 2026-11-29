@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { fmtDateTime, fmtMoney, qualityTone, statusTone, timeAgo } from "../lib/format";
-import type { HistoryEntry, PricePoint, Product } from "../lib/types";
+import type { HistoryEntry, PricePoint, Product, Watch } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, Field, Icon, Modal, PageHeader, Stars } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -19,6 +19,8 @@ export function ProductDetailPage() {
   const product = useQuery<Product>(id ? `/products/${id}` : null);
   const history = useQuery<HistoryEntry[]>(id ? `/products/${id}/history?per_page=30` : null);
   const priceHistory = useQuery<PricePoint[]>(id ? `/products/${id}/price-history?limit=30` : null);
+  const watch = useQuery<Watch | null>(id ? `/products/${id}/watch` : null);
+  const [watchBusy, setWatchBusy] = useState(false);
   const duplicates = useQuery<Product[]>(id ? `/products/${id}/duplicates` : null);
   const categories = useQuery<TaxonomyNode[]>("/categories");
   const brands = useQuery<TaxonomyNode[]>("/brands");
@@ -71,8 +73,26 @@ export function ProductDetailPage() {
 
   const p = product.data;
 
-  const save = async () => {
+  const toggleWatch = async () => {
     if (!id) return;
+    setWatchBusy(true);
+    try {
+      if (watch.data) {
+        await api.del(`/products/${id}/watch`);
+        push("Removed from watchlist", "success");
+      } else {
+        await api.put(`/products/${id}/watch`, { interval_hours: 24, enabled: true });
+        push("Added to watchlist (checked every 24h)", "success");
+      }
+      watch.reload();
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Could not update watchlist", "error");
+    } finally {
+      setWatchBusy(false);
+    }
+  };
+
+  const save = async () => {    if (!id) return;
     setSaving(true);
     setError(null);
     try {
@@ -137,6 +157,9 @@ export function ProductDetailPage() {
                 <Icon name="external" size={14} /> Source page
               </a>
             )}
+            <Button variant="primary" loading={watchBusy} onClick={() => void toggleWatch()}>
+              {watch.data ? "Unwatch" : "Watch price/stock"}
+            </Button>
             <Button variant="primary" onClick={() => setEditOpen(true)}>Edit product</Button>
             <Button variant="danger" icon="trash" onClick={() => void archive()}>Archive</Button>
           </>

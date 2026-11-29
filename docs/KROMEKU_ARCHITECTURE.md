@@ -56,12 +56,13 @@ Handlers never trust client tenant IDs: the tenant comes from the authenticated 
 | `billing.lifecycle` | billing | Daily trial/grace/suspension transitions |
 | `maintenance.purge` | maintenance | Retention/purge |
 | `sync.products` | sync | Scheduled re-extraction of catalog URLs |
+| `watch.refresh` | sync | Hourly re-extraction of due watchlist products |
 | `woo.publish` | publishing | Create or update a product on one store |
 | `woo.sync` | publishing | Update already-mapped products only |
 
 Jobs are durable rows with `run_at`, `attempts`, `max_attempts`, idempotency keys, locking and dead-letter state. Retries use exponential backoff. No unbounded goroutines: the worker starts `WORKER_COUNT` consumers.
 
-## 3. Data model (WooCommerce additions, migrations 0013–0015)
+## 3. Data model (WooCommerce additions, migrations 0013–0016)
 
 ```
 woocommerce_stores

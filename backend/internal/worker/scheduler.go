@@ -54,6 +54,13 @@ func (w *Worker) enqueueDue(ctx context.Context) {
 	}); err != nil {
 		w.log.Warn("schedule product sync", "error", err)
 	}
+	if _, _, err := w.q.Enqueue(ctx, queue.EnqueueInput{
+		TenantID: systemTenant, Queue: "sync", Type: "watch.refresh",
+		Payload: map[string]any{"hour": hour}, MaxAttempts: 2,
+		IdempotencyKey: "watch.refresh:" + hour,
+	}); err != nil {
+		w.log.Warn("schedule watch refresh", "error", err)
+	}
 	if n, err := w.q.RecoverStale(ctx, 10*time.Minute); err == nil && n > 0 {
 		w.log.Warn("recovered stale jobs", "count", n)
 	}
@@ -191,6 +198,39 @@ func (w *Worker) handleSync(ctx context.Context, job *queue.Job) (any, error) {
 		queued += len(urls)
 	}
 	return map[string]any{"tenants": len(tenants), "queued": queued, "skipped": skipped}, nil
+}
+
+// handleWatchRefresh enqueues re-extraction for due watchlist products.
+func (w *Worker) handleWatchRefresh(ctx context.Context, job *queue.Job) (any, error) {
+	if w.watch == nil {
+		return map[string]any{"queued": 0}, nil
+	}
+	due, err := w.watch.Due(ctx, 500)
+	if err != nil {
+		return nil, err
+	}
+	hour := w.now().UTC().Format("2006-01-02-15")
+	queued := 0
+	for _, d := range due {
+		if d.URL == "" {
+			continue
+		}
+		payload := map[string]any{"url": d.URL}
+		if d.SourceID != "" {
+			payload["source_id"] = d.SourceID
+		}
+		_, _, err := w.q.Enqueue(ctx, queue.EnqueueInput{
+			TenantID: d.TenantID, Queue: "extraction", Type: "extraction.url", MaxAttempts: 3,
+			Payload: payload, IdempotencyKey: "watch:" + d.ProductID + ":" + hour,
+		})
+		if err != nil {
+			w.log.Warn("watch refresh enqueue", "error", err, "product", d.ProductID)
+			continue
+		}
+		w.watch.MarkQueued(ctx, d.TenantID, d.ProductID)
+		queued++
+	}
+	return map[string]any{"due": len(due), "queued": queued}, nil
 }
 
 var _ = time.Now

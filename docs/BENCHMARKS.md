@@ -6,7 +6,7 @@ No million-product benchmark has been executed. Do not claim 100k/1M/10M perform
 
 | Measurement | Result |
 |---|---|
-| Go test suite | 82 tests / 9 packages, ~25 s without race |
+| Go test suite | 83 tests / 9 packages, ~25 s without race |
 | Race suite | 0 data races, integration ~282 s |
 | WooCommerce mock publish | 1 parent + 2 variations, create then update, measured by integration test |
 | Product list | offset pagination with tenant/status/created indexes |

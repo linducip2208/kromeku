@@ -399,8 +399,20 @@ func (r *Repo) UpsertTx(ctx context.Context, tx *sql.Tx, tenantID string, n *dom
 			return nil, err
 		}
 	}
-	return &UpsertResult{Product: &Product{ID: productID}, Created: created, UpdatedFields: updatedFields,
-		PriceChanged: priceChanged, DuplicateOfID: duplicateOf}, nil
+	res := &UpsertResult{Product: &Product{ID: productID}, Created: created, UpdatedFields: updatedFields,
+		PriceChanged: priceChanged, StockChanged: stockChanged, DuplicateOfID: duplicateOf,
+		NewPrice: p.Price, NewStock: p.Stock}
+	if existing != nil {
+		if existing.Price.Valid {
+			v := existing.Price.Float64
+			res.OldPrice = &v
+		}
+		if existing.Stock.Valid {
+			v := int(existing.Stock.Int64)
+			res.OldStock = &v
+		}
+	}
+	return res, nil
 }
 
 func connectorVersion(p domain.Product) string {

@@ -33,6 +33,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/woocommerce/stats", h.stats)
 
 	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/preflight", h.preflight)
+	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/diff", h.diff)
 
 	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores", h.createStore)
 	r.With(httpapi.RequireRole("admin")).Patch("/woocommerce/stores/{id}", h.updateStore)
@@ -167,6 +168,32 @@ func (h *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 	}
 	p := identity.Must(r.Context())
 	results, err := h.svc.Preflight(r.Context(), p.TenantID, in.StoreID, in.ProductIDs)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, results, nil)
+}
+
+func (h *Handler) diff(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		StoreID    string   `json:"store_id"`
+		ProductIDs []string `json:"product_ids"`
+	}
+	if err := httpx.DecodeJSON(w, r, &in, 64<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	if in.StoreID == "" || len(in.ProductIDs) == 0 {
+		httpx.Fail(w, r, apperr.InvalidField("product_ids", "select a store and at least one product"))
+		return
+	}
+	if len(in.ProductIDs) > 100 {
+		httpx.Fail(w, r, apperr.InvalidField("product_ids", "maximum 100 products per diff"))
+		return
+	}
+	p := identity.Must(r.Context())
+	results, err := h.svc.Diff(r.Context(), p.TenantID, in.StoreID, in.ProductIDs)
 	if err != nil {
 		httpx.Fail(w, r, err)
 		return

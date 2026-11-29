@@ -9,7 +9,7 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Feature | Status | Evidence / gap |
 |---|---|---|
 | Go 100% backend, no ORM | CV | `go build ./...`, 89 Go files |
-| MySQL schema + migrations | CV | 15 migrations; fresh DB created by integration TestMain |
+| MySQL schema + migrations | CV | 16 migrations; fresh DB created by integration TestMain |
 | Tenant isolation (queries + middleware) | CV | Sunset isolation tests + new WooCommerce isolation test |
 | RBAC (owner/admin/member/viewer) | CV | middleware + role tests |
 | API keys with method-aware scopes | CV | existing tests |
@@ -108,6 +108,9 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Publish preflight | CV | per-product errors/warnings; invalid products are skipped, not queued |
 | Adapter health | CV | success/failure per tenant+connector+host, error code, dashboard table |
 | Changed-only sync | CV | sync selects mapped products whose catalog row changed since last sync |
+| Auto-sync price/stock | CV | per-store toggle; mapped products queue `woo.sync` on change |
+| Remote diff | CV | read-only comparison of local/remote price and stock |
+| Watchlist + alerts | CV | hourly scheduled refresh, watch notifications, integration test |
 | Real WooCommerce store verification | IU | requires operator credentials; mock covers protocol |
 
 ## Bulk jobs / automation

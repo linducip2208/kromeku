@@ -656,6 +656,7 @@ export interface WooStore {
   default_status: string;
   price_markup_pct: number;
   price_rounding: number;
+  auto_sync: boolean;
   credentials_set: boolean;
   last_checked_at?: string;
   last_error?: string;
@@ -719,6 +720,36 @@ export interface WooSuggestion {
   name: string;
   slug: string;
   score: number;
+}
+
+export interface WooDiff {
+  store_id: string;
+  product_id: string;
+  title: string;
+  published: boolean;
+  remote_id?: number;
+  remote_url?: string;
+  local_price?: number;
+  remote_regular_price?: number;
+  remote_sale_price?: number;
+  local_stock?: number;
+  remote_stock?: number;
+  remote_status?: string;
+  changes: string[];
+  error?: string;
+}
+
+export interface Watch {
+  product_id: string;
+  product_title?: string;
+  product_url?: string;
+  interval_hours: number;
+  enabled: boolean;
+  last_checked_at?: string;
+  last_price?: number;
+  last_stock?: number;
+  last_notified_at?: string;
+  created_at: string;
 }
 
 export interface PricePoint {

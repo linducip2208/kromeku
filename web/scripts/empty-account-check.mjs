@@ -15,6 +15,7 @@ const ROUTES = [
   "/overview",
   "/products",
   "/review",
+  "/watchlist",
   "/sources",
   "/connectors",
   "/jobs",

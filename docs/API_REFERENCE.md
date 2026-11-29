@@ -462,6 +462,7 @@ All routes are tenant-scoped. Store mutations require the `admin` (or owner) rol
 | GET/POST | `/woocommerce/stores/{id}/mappings` | List/create category mappings |
 | DELETE | `/woocommerce/stores/{id}/mappings/{mappingID}` | Delete a mapping |
 | POST | `/woocommerce/preflight` | Validate `{store_id, product_ids}` before publishing |
+| POST | `/woocommerce/diff` | Compare local catalog with remote product (`{store_id, product_ids}`, read-only) |
 | POST | `/woocommerce/publish` | Queue `{store_ids, product_ids, status}`; response `{queued, skipped}` |
 | POST | `/woocommerce/stores/{id}/products/{productID}/unpublish` | Move a mapped remote product to draft (`status=unpublished`) |
 | POST | `/woocommerce/sync` | Queue changed mapped products for `{store_ids}` |
@@ -477,5 +478,16 @@ Preflight response items contain `ready`, `variable`, `variant_count`, `errors` 
 | GET | `/products/review-queue?limit=100` | Products missing title/price/images or below quality threshold |
 | GET | `/products/{id}/price-history?limit=90` | Price/stock snapshots (newest first) |
 | GET | `/connectors/health` | Success/failure counts per connector and host |
+
+### Watchlist
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/watchlist` | Enabled watches with product title/URL and last snapshot |
+| GET | `/products/{id}/watch` | Current watch for a product (`null` if none) |
+| PUT | `/products/{id}/watch` | Set `{interval_hours, enabled}` |
+| DELETE | `/products/{id}/watch` | Remove the watch |
+
+An hourly `watch.refresh` job enqueues re-extraction for due watches; a price/stock change creates a `watch` notification and triggers auto-sync for stores with `auto_sync=true` that already map the product.
 
 Price snapshots are written on create, on extraction changes, and on manual price/stock edits. Maintenance purges price history older than 730 days and adapter health older than 180 days.

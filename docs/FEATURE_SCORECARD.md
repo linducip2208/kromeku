@@ -88,7 +88,7 @@
 | Extension Vitest | 23 pass |
 | Dashboard typecheck + lint + build | pass (2 fast-refresh warnings) |
 | API smoke | 33/33 |
-| Headless Chrome routes | 25 seeded + 23 empty-workspace routes, plus recovery/verification/legal flows; no app console errors |
+| Headless Chrome routes | 26 seeded + 24 empty-workspace routes, plus recovery/verification/legal flows; no app console errors |
 | Production npm audit | 0 (web, extension) |
 | Race detector | **Executed locally**: `go test -race ./internal/...` passes with 0 races (LLVM-MinGW clang 23.1.6) |
 | Static analysis | `gosec` 58 findings triaged, **0 open**, 22 justified annotations |

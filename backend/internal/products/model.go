@@ -121,6 +121,11 @@ type UpsertResult struct {
 	Created       bool     `json:"created"`
 	UpdatedFields []string `json:"updated_fields,omitempty"`
 	PriceChanged  bool     `json:"price_changed"`
+	StockChanged  bool     `json:"stock_changed"`
+	OldPrice      *float64 `json:"old_price,omitempty"`
+	NewPrice      *float64 `json:"new_price,omitempty"`
+	OldStock      *int     `json:"old_stock,omitempty"`
+	NewStock      *int     `json:"new_stock,omitempty"`
 	DuplicateOfID *string  `json:"duplicate_of_id,omitempty"`
 }
 

@@ -23,6 +23,7 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 | `0013_woocommerce.sql` | woocommerce_stores, woocommerce_product_map, woocommerce_category_map, plans.max_woocommerce_stores |
 | `0014_pricing_variants.sql` | store price markup/rounding, remote_variation_map, product_price_history, adapter_health |
 | `0015_unpublish.sql` | `unpublished` status for WooCommerce product mappings |
+| `0016_watchlist_autosync.sql` | woocommerce_stores.auto_sync, product_watches |
 
 ## 2. Entity groups
 
@@ -49,11 +50,12 @@ Schema is created by embedded migrations in `backend/internal/database/migration
 - FULLTEXT `(title, description)` exists; search endpoints use `LIKE` for short-token correctness.
 
 ### WooCommerce publishing
-- `woocommerce_stores` — tenant store, base URL, AES-GCM encrypted consumer key/secret, sync toggles, default status, markup/rounding, last check/error.
+- `woocommerce_stores` — tenant store, base URL, AES-GCM encrypted consumer key/secret, sync toggles, default status, markup/rounding, `auto_sync`, last check/error.
 - `woocommerce_product_map` — unique `(store_id, product_id)`, remote product ID/URL/SKU, remote variation map JSON, status (`pending|published|updated|failed|unpublished`), last sync, last error.
 - `woocommerce_category_map` — unique `(store_id, source_category)` → remote category ID/name.
 - `product_price_history` — price/original/stock snapshot on create or change, with reason and timestamp.
 - `adapter_health` — unique `(tenant_id, connector, host)`, success/failure counts, last success/failure, last error code/message.
+- `product_watches` — unique `(tenant_id, product_id)`, interval hours, enabled, last checked/notified, last price/stock snapshot.
 
 ### Work
 - `extraction_sessions` — batch/single progress.

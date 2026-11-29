@@ -23,6 +23,7 @@ Dashboard → **WooCommerce** → **Stores** → **Connect store**:
 | Sync fields | price, stock, description, images |
 | Markup % | applied to source price before publishing (e.g. 15 adds 15%) |
 | Round price to | optional rounding step (100, 1.000, 5.000, …) |
+| Auto-sync | when on, price/stock changes in the catalog queue an update for already-mapped products |
 | Verify TLS | disable only for self-signed certificates |
 
 Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and latency are recorded (`last_checked_at`, `last_error`).
@@ -62,6 +63,12 @@ Variants are read from `product_variants`. If variants exist but have no option 
 ## 5b. Category suggestions
 
 `GET /api/v1/woocommerce/stores/{id}/category-suggestions?source_category=Kaos&title=...` ranks the store's categories by token overlap. The dashboard shows the top five; mapping is never assigned automatically.
+
+## 5c. Auto-sync, remote diff and watchlist
+
+- **Auto-sync**: per-store toggle. When a mapped product changes price or stock via extraction/ingestion, Kromeku queues `woo.sync` for that store. New products are never auto-published.
+- **Remote diff**: `POST /api/v1/woocommerce/diff` compares local price/stock with the remote product and returns `changes` (`price`, `sale_price`, `stock`, `not_published`, `remote_missing`). Read-only; nothing is written.
+- **Watchlist**: products can be watched at an interval (1–720 hours). An hourly `watch.refresh` job re-enqueues extraction; price/stock changes create a notification and feed the auto-sync hook.
 
 ## 5. Sync
 

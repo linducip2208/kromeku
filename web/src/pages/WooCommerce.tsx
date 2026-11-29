@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { fmtDateTime, fmtNumber, statusTone } from "../lib/format";
-import type { Product, WooCategory, WooCategoryMap, WooPreflight, WooProductMap, WooStats, WooStore, WooSuggestion } from "../lib/types";
+import type { Product, WooCategory, WooCategoryMap, WooDiff, WooPreflight, WooProductMap, WooStats, WooStore, WooSuggestion } from "../lib/types";
 import { buildQuery, useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Kpi, Modal, PageHeader, Tabs } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -24,6 +24,7 @@ interface StoreForm {
   sync_stock: boolean;
   sync_description: boolean;
   sync_images: boolean;
+  auto_sync: boolean;
 }
 
 const blankStore: StoreForm = {
@@ -40,6 +41,7 @@ const blankStore: StoreForm = {
   sync_stock: true,
   sync_description: false,
   sync_images: false,
+  auto_sync: false,
 };
 
 export function WooCommercePage() {
@@ -75,6 +77,7 @@ export function WooCommercePage() {
         sync_stock: form.sync_stock,
         sync_description: form.sync_description,
         sync_images: form.sync_images,
+        auto_sync: form.auto_sync,
       };
       if (form.consumer_key.trim()) payload.consumer_key = form.consumer_key.trim();
       if (form.consumer_secret.trim()) payload.consumer_secret = form.consumer_secret.trim();
@@ -165,6 +168,7 @@ export function WooCommercePage() {
               },
               { key: "api", header: "API", render: (s) => <span className="mono small">{s.api_version}</span> },
               { key: "default", header: "Default status", render: (s) => <Badge tone="neutral">{s.default_status}</Badge> },
+              { key: "auto", header: "Auto-sync", render: (s) => <Badge tone={s.auto_sync ? "success" : "neutral"}>{s.auto_sync ? "on" : "off"}</Badge> },
               {
                 key: "pricing",
                 header: "Pricing",
@@ -222,6 +226,7 @@ export function WooCommercePage() {
                         sync_stock: s.sync_stock,
                         sync_description: s.sync_description,
                         sync_images: s.sync_images,
+                        auto_sync: s.auto_sync ?? false,
                       });
                       setFormError(null);
                       setOpen(true);
@@ -288,6 +293,7 @@ export function WooCommercePage() {
               ["sync_stock", "Synchronise stock"],
               ["sync_description", "Synchronise description"],
               ["sync_images", "Synchronise images"],
+              ["auto_sync", "Auto-sync price/stock changes to this store"],
               ["verify_ssl", "Verify TLS certificate"],
             ] as const).map(([key, label]) => (
               <label key={key} className="row" style={{ gap: 8, alignItems: "center" }}>
@@ -311,6 +317,8 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<number | null>(null);
   const [preflight, setPreflight] = useState<WooPreflight[] | null>(null);
+  const [diffs, setDiffs] = useState<WooDiff[] | null>(null);
+  const [diffBusy, setDiffBusy] = useState(false);
   const path = useMemo(() => `/products${buildQuery({ q: search.trim(), per_page: 25, sort: "updated_at", order: "desc" })}`, [search]);
   const products = useQuery<Product[]>(path);
 
@@ -338,6 +346,30 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
       else next.add(id);
       return next;
     });
+  };
+
+  const previewDiff = async () => {
+    if (storeIDs.size === 0 || selected.size === 0) {
+      push("Select at least one store and one product", "error");
+      return;
+    }
+    setDiffBusy(true);
+    setDiffs(null);
+    try {
+      const all: WooDiff[] = [];
+      for (const storeID of storeIDs) {
+        const res = await api.post<WooDiff[]>("/woocommerce/diff", {
+          store_id: storeID,
+          product_ids: [...selected].slice(0, 100),
+        });
+        all.push(...res.data);
+      }
+      setDiffs(all);
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Could not load remote diff", "error");
+    } finally {
+      setDiffBusy(false);
+    }
   };
 
   const publish = async () => {
@@ -421,6 +453,7 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
           <span className="muted small">{selected.size} product(s) selected</span>
           <div className="row" style={{ gap: 8 }}>
             <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())} disabled={selected.size === 0}>Clear</Button>
+            <Button variant="secondary" size="sm" icon="refresh" loading={diffBusy} onClick={() => void previewDiff()} disabled={selected.size === 0 || storeIDs.size === 0}>Preview diff</Button>
             <Button variant="primary" icon="exports" loading={busy} onClick={() => void publish()}>Queue publish</Button>
           </div>
         </div>
@@ -439,6 +472,23 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
                 {(item.warnings ?? []).map((issue) => (
                   <span key={issue} className="small muted">{issue}</span>
                 ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {diffs && diffs.length > 0 && (
+          <div className="stack" style={{ gap: 6, marginTop: 12 }}>
+            {diffs.map((item) => (
+              <div key={`${item.store_id}-${item.product_id}`} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
+                <strong className="small">{item.title || item.product_id}</strong>
+                <span className="muted small">{stores.find((s) => s.id === item.store_id)?.name ?? item.store_id}</span>
+                {item.error && <span className="small" style={{ color: "var(--danger)" }}>{item.error}</span>}
+                {item.changes.length === 0 && <Badge tone="success">no differences</Badge>}
+                {item.changes.map((change) => <Badge key={change} tone={change === "not_published" ? "neutral" : "warning"}>{change}</Badge>)}
+                <span className="muted small">
+                  local {item.local_price != null ? fmtNumber(item.local_price) : "—"} / remote {item.remote_regular_price != null ? fmtNumber(item.remote_regular_price) : "—"}
+                  {" · "}stock {item.local_stock ?? "—"} / {item.remote_stock ?? "—"}
+                </span>
               </div>
             ))}
           </div>

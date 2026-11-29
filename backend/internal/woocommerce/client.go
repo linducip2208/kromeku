@@ -147,6 +147,18 @@ type VariationResponse struct {
 	Status string `json:"status"`
 }
 
+type RemoteProduct struct {
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	RegularPrice  string `json:"regular_price"`
+	SalePrice     string `json:"sale_price"`
+	Price         string `json:"price"`
+	StockQuantity *int   `json:"stock_quantity"`
+	StockStatus   string `json:"stock_status"`
+	Status        string `json:"status"`
+	Permalink     string `json:"permalink"`
+}
+
 func (c *Client) request(ctx context.Context, method, path string, query url.Values, body any) ([]byte, http.Header, error) {
 	target := c.base + path
 	if len(query) > 0 {
@@ -246,6 +258,18 @@ func (c *Client) UpdateProduct(ctx context.Context, remoteID int64, payload map[
 		return nil, err
 	}
 	var product ProductResponse
+	if err := json.Unmarshal(data, &product); err != nil {
+		return nil, fmt.Errorf("decode product: %w", err)
+	}
+	return &product, nil
+}
+
+func (c *Client) GetProduct(ctx context.Context, remoteID int64) (*RemoteProduct, error) {
+	data, _, err := c.request(ctx, http.MethodGet, "/products/"+strconv.FormatInt(remoteID, 10), nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	var product RemoteProduct
 	if err := json.Unmarshal(data, &product); err != nil {
 		return nil, fmt.Errorf("decode product: %w", err)
 	}

@@ -26,12 +26,17 @@ type Actor struct {
 // enqueue image mirroring jobs without coupling products to the queue.
 type ImageHook func(ctx context.Context, tenantID, productID string, urls []string)
 
+// ChangeHook is invoked after a product changes price or stock so the
+// application can notify watchers and auto-sync WooCommerce mappings.
+type ChangeHook func(ctx context.Context, tenantID, productID string, change *UpsertResult)
+
 type Service struct {
-	db        *sql.DB
-	repo      *Repo
-	billing   *billing.Service
-	log       *slog.Logger
-	imageHook ImageHook
+	db         *sql.DB
+	repo       *Repo
+	billing    *billing.Service
+	log        *slog.Logger
+	imageHook  ImageHook
+	changeHook ChangeHook
 }
 
 func NewService(db *sql.DB, billingSvc *billing.Service, log *slog.Logger) *Service {
@@ -40,6 +45,9 @@ func NewService(db *sql.DB, billingSvc *billing.Service, log *slog.Logger) *Serv
 
 // SetImageHook installs the post-ingest image mirroring callback.
 func (s *Service) SetImageHook(hook ImageHook) { s.imageHook = hook }
+
+// SetChangeHook installs the post-ingest price/stock callback.
+func (s *Service) SetChangeHook(hook ChangeHook) { s.changeHook = hook }
 
 func (s *Service) Repo() *Repo { return s.repo }
 
@@ -114,6 +122,13 @@ func (s *Service) Ingest(ctx context.Context, tenantID string, sourceID *string,
 			s.imageHook(ctx, tenant, productID, imgURLs)
 		}(tenantID, full.ID, urls)
 	}
+	if s.changeHook != nil && (res.Created || res.PriceChanged || res.StockChanged) {
+		go func(tenant, productID string, change UpsertResult) {
+			ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			s.changeHook(ctx, tenant, productID, &change)
+		}(tenantID, full.ID, *res)
+	}
 	return res, n, nil
 }
 
@@ -141,7 +156,39 @@ func (s *Service) List(ctx context.Context, tenantID string, f ListFilter) ([]Pr
 }
 
 func (s *Service) Update(ctx context.Context, tenantID, id string, in UpdateInput, actor Actor) (*Product, error) {
-	return s.repo.Update(ctx, tenantID, id, in, actor.UserID, actor.Type)
+	before, err := s.repo.Get(ctx, tenantID, id)
+	if err != nil {
+		return nil, err
+	}
+	after, err := s.repo.Update(ctx, tenantID, id, in, actor.UserID, actor.Type)
+	if err != nil {
+		return nil, err
+	}
+	if s.changeHook != nil && (!sameFloat(before.Price, after.Price) || !sameInt(before.Stock, after.Stock)) {
+		change := UpsertResult{Product: after, PriceChanged: !sameFloat(before.Price, after.Price),
+			StockChanged: !sameInt(before.Stock, after.Stock), OldPrice: before.Price, NewPrice: after.Price,
+			OldStock: before.Stock, NewStock: after.Stock}
+		go func(tenant, productID string, c UpsertResult) {
+			hctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			s.changeHook(hctx, tenant, productID, &c)
+		}(tenantID, id, change)
+	}
+	return after, nil
+}
+
+func sameFloat(a, b *float64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+func sameInt(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }
 
 func (s *Service) Delete(ctx context.Context, tenantID, id string, actor Actor) error {

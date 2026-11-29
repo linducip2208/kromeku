@@ -9,7 +9,7 @@ This repository started empty (see `docs/KROMEKU_MASTER_AUDIT.md`). Everything b
 | Layer | Technology |
 |---|---|
 | API + worker | Go 1.26.11, chi, MySQL driver, no ORM |
-| Database | MySQL 8 (15 versioned migrations, checksum-guarded) |
+| Database | MySQL 8 (16 versioned migrations, checksum-guarded) |
 | Extension | Manifest V3, TypeScript, esbuild, Vitest |
 | Dashboard | React 18, TypeScript strict, Vite, hand-built SVG charts |
 | Auth | JWT access + rotating refresh, scoped API keys, scoped extension tokens |
@@ -55,7 +55,8 @@ Compose runs MySQL 8.4, the API and a worker. The Docker path is provided as a d
 - **Catalog**: universal product schema, URL canonicalization, price normalization, quality score, duplicate detection (URL, source external ID, SKU), change history, images, variants, attributes.
 - **SaaS**: tenants, users/RBAC, invitations, plans, entitlements, 14-day trial, grace period, credits, transactional usage metering, invoices, PDF export, payments, signature-verified webhooks, platform super-admin console, self-service password reset and email verification.
 - **Commerce removed from scope**: orders, purchases, sales, inventory, expenses and profit & loss remain in the codebase and database for backward compatibility but are no longer reachable from navigation. The product is marketplace → WooCommerce.
-- **WooCommerce**: encrypted per-tenant stores, connection verification, category mapping with suggestions, product publishing (simple and variable products, draft/pending/publish), multi-store selection, price markup and rounding, preflight validation, update-in-place, changed-only sync, unpublish-to-draft, per-product/store publish locks, per-store sync field toggles, failed-publish retry and a product/store mapping ledger.
+- **WooCommerce**: encrypted per-tenant stores, connection verification, category mapping with suggestions, product publishing (simple and variable products, draft/pending/publish), multi-store selection, price markup and rounding, preflight validation, update-in-place, changed-only sync, auto-sync, remote diff, unpublish-to-draft, per-product/store publish locks, per-store sync field toggles, failed-publish retry and a product/store mapping ledger.
+- **Watchlist**: scheduled product checks with price/stock notifications and optional auto-sync to WooCommerce.
 - **Shopee**: extension reader for the public embedded product state (item/shop IDs, variants, seller, rating, sold count), `-i.` URL detection, listing links, micro-unit price confirmation, explicit challenge/error codes, and per-host pacing for backend fetches.
 - **Catalog quality**: review queue for missing title/price/images or low quality, price/stock history snapshots, and adapter health (success rate, last error code per connector and host).
 - **Operations**: durable MySQL job queue with exponential backoff, dead letters, tenant concurrency, scheduler, image mirroring, import/export pipelines, notifications, audit logs, analytics.
@@ -86,7 +87,7 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (**82 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **25 seeded + 23 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
+Latest results: Go tests pass (**83 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **26 seeded + 24 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 
