@@ -29,6 +29,8 @@ type Store struct {
 	SyncDescription bool       `json:"sync_description"`
 	SyncImages      bool       `json:"sync_images"`
 	DefaultStatus   string     `json:"default_status"`
+	PriceMarkupPct  float64    `json:"price_markup_pct"`
+	PriceRounding   int        `json:"price_rounding"`
 	CredentialsSet  bool       `json:"credentials_set"`
 	LastCheckedAt   *time.Time `json:"last_checked_at,omitempty"`
 	LastError       string     `json:"last_error,omitempty"`
@@ -37,18 +39,20 @@ type Store struct {
 }
 
 type StoreInput struct {
-	Name            string `json:"name"`
-	BaseURL         string `json:"base_url"`
-	ConsumerKey     string `json:"consumer_key"`
-	ConsumerSecret  string `json:"consumer_secret"`
-	Status          string `json:"status,omitempty"`
-	VerifySSL       *bool  `json:"verify_ssl,omitempty"`
-	APIVersion      string `json:"api_version,omitempty"`
-	SyncPrice       *bool  `json:"sync_price,omitempty"`
-	SyncStock       *bool  `json:"sync_stock,omitempty"`
-	SyncDescription *bool  `json:"sync_description,omitempty"`
-	SyncImages      *bool  `json:"sync_images,omitempty"`
-	DefaultStatus   string `json:"default_status,omitempty"`
+	Name            string   `json:"name"`
+	BaseURL         string   `json:"base_url"`
+	ConsumerKey     string   `json:"consumer_key"`
+	ConsumerSecret  string   `json:"consumer_secret"`
+	Status          string   `json:"status,omitempty"`
+	VerifySSL       *bool    `json:"verify_ssl,omitempty"`
+	APIVersion      string   `json:"api_version,omitempty"`
+	SyncPrice       *bool    `json:"sync_price,omitempty"`
+	SyncStock       *bool    `json:"sync_stock,omitempty"`
+	SyncDescription *bool    `json:"sync_description,omitempty"`
+	SyncImages      *bool    `json:"sync_images,omitempty"`
+	DefaultStatus   string   `json:"default_status,omitempty"`
+	PriceMarkupPct  *float64 `json:"price_markup_pct,omitempty"`
+	PriceRounding   *int     `json:"price_rounding,omitempty"`
 }
 
 type ProductMap struct {
@@ -85,6 +89,8 @@ type PublishResult struct {
 	Status         string `json:"status"`
 	CategoryMapped bool   `json:"category_mapped"`
 	Updated        bool   `json:"updated"`
+	Variable       bool   `json:"variable"`
+	VariantCount   int    `json:"variant_count"`
 }
 
 type Stats struct {
@@ -107,13 +113,15 @@ func NewService(db *sql.DB, cipher *security.Cipher, billingSvc *billing.Service
 }
 
 const storeCols = `id, name, base_url, status, verify_ssl, api_version, sync_price, sync_stock,
-	sync_description, sync_images, default_status, last_checked_at, COALESCE(last_error,''), created_at, updated_at`
+	sync_description, sync_images, default_status, price_markup_pct, price_rounding,
+	last_checked_at, COALESCE(last_error,''), created_at, updated_at`
 
 func scanStore(row interface{ Scan(...any) error }) (*Store, error) {
 	var s Store
 	var checked sql.NullTime
 	if err := row.Scan(&s.ID, &s.Name, &s.BaseURL, &s.Status, &s.VerifySSL, &s.APIVersion,
 		&s.SyncPrice, &s.SyncStock, &s.SyncDescription, &s.SyncImages, &s.DefaultStatus,
+		&s.PriceMarkupPct, &s.PriceRounding,
 		&checked, &s.LastError, &s.CreatedAt, &s.UpdatedAt); err != nil {
 		return nil, err
 	}
@@ -188,13 +196,18 @@ func (s *Service) CreateStore(ctx context.Context, tenantID string, in StoreInpu
 	if defaultStatus != "publish" && defaultStatus != "pending" {
 		defaultStatus = "draft"
 	}
+	markup, rounding, err := priceRule(in.PriceMarkupPct, in.PriceRounding)
+	if err != nil {
+		return nil, err
+	}
 	_, err = s.db.ExecContext(ctx, `INSERT INTO woocommerce_stores
 		(id, tenant_id, name, base_url, consumer_key, consumer_secret, status, verify_ssl, api_version,
-		 sync_price, sync_stock, sync_description, sync_images, default_status, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		 sync_price, sync_stock, sync_description, sync_images, default_status, price_markup_pct, price_rounding,
+		 created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		id, tenantID, in.Name, strings.TrimRight(strings.TrimSpace(in.BaseURL), "/"), key, secret,
 		status, verify, apiVersion(in.APIVersion), boolOr(in.SyncPrice, true), boolOr(in.SyncStock, true),
-		boolOr(in.SyncDescription, false), boolOr(in.SyncImages, false), defaultStatus, now, now)
+		boolOr(in.SyncDescription, false), boolOr(in.SyncImages, false), defaultStatus, markup, rounding, now, now)
 	if err != nil {
 		if strings.Contains(strings.ToLower(err.Error()), "duplicate") {
 			return nil, apperr.New(409, "store_name_taken", "A WooCommerce store with this name already exists")
@@ -276,6 +289,20 @@ func (s *Service) UpdateStore(ctx context.Context, tenantID, id string, in Store
 		}
 		sets = append(sets, "default_status=?")
 		args = append(args, st)
+	}
+	if in.PriceMarkupPct != nil {
+		if err := validateMarkup(*in.PriceMarkupPct); err != nil {
+			return nil, err
+		}
+		sets = append(sets, "price_markup_pct=?")
+		args = append(args, *in.PriceMarkupPct)
+	}
+	if in.PriceRounding != nil {
+		if err := validateRounding(*in.PriceRounding); err != nil {
+			return nil, err
+		}
+		sets = append(sets, "price_rounding=?")
+		args = append(args, *in.PriceRounding)
 	}
 	if len(sets) == 0 {
 		return s.GetStore(ctx, tenantID, id)
@@ -474,38 +501,51 @@ func (s *Service) categoryRemoteID(ctx context.Context, tenantID, storeID, sourc
 	return id, true, nil
 }
 
-func buildPayload(p *productRow, images []string, remoteCategory int64, hasCategory bool, status string, sync *Store, update bool) map[string]any {
+func buildPayload(p *productRow, images []string, remoteCategory int64, hasCategory bool, status string, sync *Store, update bool, variants []variantRow) map[string]any {
+	variable := variableReady(variants)
 	payload := map[string]any{
 		"name":              p.Title,
 		"type":              "simple",
 		"description":       p.Description,
 		"short_description": truncate(p.Description, 320),
 	}
+	if variable {
+		payload["type"] = "variable"
+		payload["attributes"] = parentAttributes(variants)
+	}
 	if status != "" {
 		payload["status"] = status
 	}
-	if p.SKU != "" {
+	if p.SKU != "" && !variable {
 		payload["sku"] = p.SKU
 	}
-	if p.Price.Valid {
-		payload["regular_price"] = money(p.Price.Float64)
-		if p.Original.Valid && p.Original.Float64 > p.Price.Float64 {
-			payload["sale_price"] = money(p.Price.Float64)
-			payload["regular_price"] = money(p.Original.Float64)
+	if !variable {
+		if p.Price.Valid {
+			var original *float64
+			if p.Original.Valid && p.Original.Float64 > p.Price.Float64 {
+				original = &p.Original.Float64
+			}
+			regular, sale := storePrices(p.Price.Float64, original, sync)
+			if regular > 0 {
+				payload["regular_price"] = money(regular)
+			}
+			if sale != nil && *sale > 0 && *sale < regular {
+				payload["sale_price"] = money(*sale)
+			}
 		}
-	}
-	if p.Stock.Valid {
-		payload["manage_stock"] = true
-		payload["stock_quantity"] = p.Stock.Int64
-		if p.Stock.Int64 <= 0 {
-			payload["stock_status"] = "outofstock"
-		}
-	} else if p.StockStatus != "" {
-		switch strings.ToLower(p.StockStatus) {
-		case "out_of_stock", "outofstock", "habis":
-			payload["stock_status"] = "outofstock"
-		default:
-			payload["stock_status"] = "instock"
+		if p.Stock.Valid {
+			payload["manage_stock"] = true
+			payload["stock_quantity"] = p.Stock.Int64
+			if p.Stock.Int64 <= 0 {
+				payload["stock_status"] = "outofstock"
+			}
+		} else if p.StockStatus != "" {
+			switch strings.ToLower(p.StockStatus) {
+			case "out_of_stock", "outofstock", "habis":
+				payload["stock_status"] = "outofstock"
+			default:
+				payload["stock_status"] = "instock"
+			}
 		}
 	}
 	if hasCategory {
@@ -539,16 +579,33 @@ func buildPayload(p *productRow, images []string, remoteCategory int64, hasCateg
 	return payload
 }
 
+func isAPIStatus(err error, status int) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Status == status
+}
+
 func (s *Service) Publish(ctx context.Context, tenantID, storeID, productID, status string) (*PublishResult, error) {
 	client, store, err := s.clientFor(ctx, tenantID, storeID)
 	if err != nil {
 		return nil, err
+	}
+	pre, err := s.validateProduct(ctx, tenantID, storeID, productID)
+	if err != nil {
+		return nil, err
+	}
+	if !pre.Ready {
+		message := "Product is not ready to publish: " + strings.Join(pre.Errors, "; ")
+		return nil, apperr.WithDetails(apperr.New(422, "publish_preflight", message), pre)
 	}
 	product, err := s.loadProduct(ctx, tenantID, productID)
 	if err != nil {
 		return nil, err
 	}
 	images, err := s.productImages(ctx, tenantID, productID)
+	if err != nil {
+		return nil, err
+	}
+	variants, err := s.loadVariants(ctx, tenantID, productID)
 	if err != nil {
 		return nil, err
 	}
@@ -562,7 +619,11 @@ func (s *Service) Publish(ctx context.Context, tenantID, storeID, productID, sta
 	}
 
 	var remoteID int64
-	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(remote_id,0) FROM woocommerce_product_map WHERE tenant_id=? AND store_id=? AND product_id=?`, tenantID, storeID, productID).Scan(&remoteID)
+	var rawVariationMap []byte
+	err = s.db.QueryRowContext(ctx, `SELECT COALESCE(remote_id,0),
+		COALESCE(remote_variation_map, CAST('{}' AS JSON))
+		FROM woocommerce_product_map WHERE tenant_id=? AND store_id=? AND product_id=?`,
+		tenantID, storeID, productID).Scan(&remoteID, &rawVariationMap)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -571,11 +632,18 @@ func (s *Service) Publish(ctx context.Context, tenantID, storeID, productID, sta
 		// A sync must not change the remote status; omit it from the payload.
 		status = ""
 	}
-	payload := buildPayload(product, images, remoteCategory, hasCategory, status, store, update)
+	payload := buildPayload(product, images, remoteCategory, hasCategory, status, store, update, variants)
 
 	var response *ProductResponse
 	if update {
 		response, err = client.UpdateProduct(ctx, remoteID, payload)
+		if isAPIStatus(err, 404) {
+			// The remote product was removed outside Kromeku; recreate it instead
+			// of retrying a dead mapping forever.
+			update = false
+			rawVariationMap = nil
+			response, err = client.CreateProduct(ctx, payload)
+		}
 	} else {
 		response, err = client.CreateProduct(ctx, payload)
 	}
@@ -592,19 +660,51 @@ func (s *Service) Publish(ctx context.Context, tenantID, storeID, productID, sta
 	if update {
 		mapStatus = "updated"
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO woocommerce_product_map
-		(id, tenant_id, store_id, product_id, remote_id, remote_sku, remote_url, status, last_synced_at, created_at, updated_at)
-		VALUES (?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
-		ON DUPLICATE KEY UPDATE remote_id=VALUES(remote_id), remote_sku=VALUES(remote_sku), remote_url=VALUES(remote_url),
-		status=VALUES(status), last_synced_at=UTC_TIMESTAMP(3), last_error=NULL, updated_at=UTC_TIMESTAMP(3)`,
-		ids.New(), tenantID, storeID, productID, response.ID, response.SKU, response.Permalink, mapStatus)
-	if err != nil {
+	variable := variableReady(variants)
+
+	existingVariations := parseVariationMap(rawVariationMap)
+	// Persist the parent mapping before touching variations so a failure never
+	// creates a duplicate parent product on retry. Keep the previous variation
+	// map until the new one is complete.
+	if err := s.saveMapping(ctx, tenantID, storeID, productID, response, "pending", encodeVariationMap(existingVariations)); err != nil {
+		return nil, err
+	}
+	var variationMap map[string]int64
+	if variable {
+		variationMap, err = s.syncVariations(ctx, client, response.ID, variants, product, store, existingVariations, update)
+		if err != nil {
+			_ = s.recordFailure(ctx, tenantID, storeID, productID, err)
+			return nil, err
+		}
+	} else if update && len(existingVariations) > 0 {
+		// The catalog no longer has valid variant options; remove stale remote
+		// variations before the parent switches back to a simple product.
+		for _, variationID := range existingVariations {
+			if err := client.DeleteVariation(ctx, response.ID, variationID); err != nil {
+				_ = s.recordFailure(ctx, tenantID, storeID, productID, err)
+				return nil, err
+			}
+		}
+	}
+	if err := s.saveMapping(ctx, tenantID, storeID, productID, response, mapStatus, encodeVariationMap(variationMap)); err != nil {
 		return nil, err
 	}
 	return &PublishResult{
 		StoreID: storeID, ProductID: productID, RemoteID: response.ID, RemoteURL: response.Permalink,
 		Status: mapStatus, CategoryMapped: hasCategory, Updated: update,
+		Variable: variable, VariantCount: len(variants),
 	}, nil
+}
+
+func (s *Service) saveMapping(ctx context.Context, tenantID, storeID, productID string, response *ProductResponse, status string, variationMap any) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO woocommerce_product_map
+		(id, tenant_id, store_id, product_id, remote_id, remote_sku, remote_url, remote_variation_map, status, last_synced_at, created_at, updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP(3),UTC_TIMESTAMP(3),UTC_TIMESTAMP(3))
+		ON DUPLICATE KEY UPDATE remote_id=VALUES(remote_id), remote_sku=VALUES(remote_sku), remote_url=VALUES(remote_url),
+		remote_variation_map=VALUES(remote_variation_map),
+		status=VALUES(status), last_synced_at=UTC_TIMESTAMP(3), last_error=NULL, updated_at=UTC_TIMESTAMP(3)`,
+		ids.New(), tenantID, storeID, productID, response.ID, response.SKU, response.Permalink, variationMap, status)
+	return err
 }
 
 func (s *Service) recordFailure(ctx context.Context, tenantID, storeID, productID string, cause error) error {
@@ -616,30 +716,37 @@ func (s *Service) recordFailure(ctx context.Context, tenantID, storeID, productI
 	return err
 }
 
-// EnqueuePublish validates ownership and queues one job per product/store.
-func (s *Service) EnqueuePublish(ctx context.Context, tenantID string, storeIDs, productIDs []string, status string) (int, error) {
+// EnqueuePublish validates ownership and product readiness, then queues one job
+// per valid product/store pair. Invalid products are returned as skipped.
+func (s *Service) EnqueuePublish(ctx context.Context, tenantID string, storeIDs, productIDs []string, status string) (int, []PreflightResult, error) {
 	queued := 0
+	skipped := []PreflightResult{}
 	for _, storeID := range storeIDs {
 		if _, err := s.GetStore(ctx, tenantID, storeID); err != nil {
-			return queued, err
+			return queued, skipped, err
 		}
 		for _, productID := range productIDs {
-			if _, err := s.loadProduct(ctx, tenantID, productID); err != nil {
-				return queued, err
+			pre, err := s.validateProduct(ctx, tenantID, storeID, productID)
+			if err != nil {
+				return queued, skipped, err
+			}
+			if !pre.Ready {
+				skipped = append(skipped, *pre)
+				continue
 			}
 			key := fmt.Sprintf("woo.publish:%s:%s:%d", storeID, productID, time.Now().Unix()/60)
-			_, _, err := s.queue.Enqueue(ctx, queue.EnqueueInput{
+			_, _, err = s.queue.Enqueue(ctx, queue.EnqueueInput{
 				TenantID: tenantID, Queue: "publishing", Type: "woo.publish", MaxAttempts: 3,
 				Payload:        map[string]any{"store_id": storeID, "product_id": productID, "status": status},
 				IdempotencyKey: key,
 			})
 			if err != nil {
-				return queued, err
+				return queued, skipped, err
 			}
 			queued++
 		}
 	}
-	return queued, nil
+	return queued, skipped, nil
 }
 
 // EnqueueSync queues updates only for products already mapped to the store, so
@@ -650,8 +757,11 @@ func (s *Service) EnqueueSync(ctx context.Context, tenantID string, storeIDs []s
 		if _, err := s.GetStore(ctx, tenantID, storeID); err != nil {
 			return queued, err
 		}
-		rows, err := s.db.QueryContext(ctx, `SELECT product_id FROM woocommerce_product_map
-			WHERE tenant_id=? AND store_id=? AND remote_id IS NOT NULL ORDER BY updated_at ASC LIMIT 500`,
+		rows, err := s.db.QueryContext(ctx, `SELECT m.product_id FROM woocommerce_product_map m
+			JOIN products p ON p.id = m.product_id AND p.tenant_id = m.tenant_id
+			WHERE m.tenant_id=? AND m.store_id=? AND m.remote_id IS NOT NULL
+			AND (m.last_synced_at IS NULL OR p.updated_at > m.last_synced_at)
+			ORDER BY m.updated_at ASC LIMIT 500`,
 			tenantID, storeID)
 		if err != nil {
 			return queued, err
@@ -665,6 +775,10 @@ func (s *Service) EnqueueSync(ctx context.Context, tenantID string, storeIDs []s
 		}
 		_ = rows.Close()
 		for _, productID := range productIDs {
+			pre, err := s.validateProduct(ctx, tenantID, storeID, productID)
+			if err != nil || !pre.Ready {
+				continue
+			}
 			key := fmt.Sprintf("woo.sync:%s:%s:%d", storeID, productID, time.Now().Unix()/300)
 			if _, _, err := s.queue.Enqueue(ctx, queue.EnqueueInput{
 				TenantID: tenantID, Queue: "publishing", Type: "woo.sync", MaxAttempts: 3,

@@ -654,6 +654,8 @@ export interface WooStore {
   sync_description: boolean;
   sync_images: boolean;
   default_status: string;
+  price_markup_pct: number;
+  price_rounding: number;
   credentials_set: boolean;
   last_checked_at?: string;
   last_error?: string;
@@ -699,6 +701,51 @@ export interface WooStats {
   failed: number;
   pending: number;
   by_status: Record<string, number>;
+}
+
+export interface WooPreflight {
+  store_id: string;
+  product_id: string;
+  title: string;
+  ready: boolean;
+  variable: boolean;
+  variant_count: number;
+  errors?: string[];
+  warnings?: string[];
+}
+
+export interface WooSuggestion {
+  id: number;
+  name: string;
+  slug: string;
+  score: number;
+}
+
+export interface PricePoint {
+  price?: number;
+  original_price?: number;
+  stock?: number;
+  currency: string;
+  reason: string;
+  captured_at: string;
+}
+
+export interface ReviewItem {
+  product: Product;
+  issues: string[];
+}
+
+export interface AdapterHealth {
+  connector: string;
+  host: string;
+  successes: number;
+  failures: number;
+  success_rate: number;
+  last_success_at?: string;
+  last_failure_at?: string;
+  last_error_code?: string;
+  last_error?: string;
+  updated_at: string;
 }
 
 export interface Paginated<T> {

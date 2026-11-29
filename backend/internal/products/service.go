@@ -156,6 +156,14 @@ func (s *Service) History(ctx context.Context, tenantID, productID string, page,
 	return s.repo.History(ctx, tenantID, productID, perPage, (page-1)*perPage)
 }
 
+func (s *Service) PriceHistory(ctx context.Context, tenantID, productID string, limit int) ([]PricePoint, error) {
+	return s.repo.PriceHistory(ctx, tenantID, productID, limit)
+}
+
+func (s *Service) ReviewQueue(ctx context.Context, tenantID string, limit int) ([]ReviewItem, int, error) {
+	return s.repo.ReviewQueue(ctx, tenantID, limit)
+}
+
 func (s *Service) Stats(ctx context.Context, tenantID string) (*Stats, error) {
 	return s.repo.Stats(ctx, tenantID)
 }

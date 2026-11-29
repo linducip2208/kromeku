@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { fmtDateTime, fmtMoney, qualityTone, statusTone, timeAgo } from "../lib/format";
-import type { HistoryEntry, Product } from "../lib/types";
+import type { HistoryEntry, PricePoint, Product } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, Field, Icon, Modal, PageHeader, Stars } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -18,6 +18,7 @@ export function ProductDetailPage() {
   const { push } = useToast();
   const product = useQuery<Product>(id ? `/products/${id}` : null);
   const history = useQuery<HistoryEntry[]>(id ? `/products/${id}/history?per_page=30` : null);
+  const priceHistory = useQuery<PricePoint[]>(id ? `/products/${id}/price-history?limit=30` : null);
   const duplicates = useQuery<Product[]>(id ? `/products/${id}/duplicates` : null);
   const categories = useQuery<TaxonomyNode[]>("/categories");
   const brands = useQuery<TaxonomyNode[]>("/brands");
@@ -213,6 +214,30 @@ export function ProductDetailPage() {
         </div>
 
         <div className="stack">
+          <Card title="Price history" subtitle={`${priceHistory.data?.length ?? 0} snapshots captured on change`}>
+            {priceHistory.loading ? (
+              <p className="muted small">Loading price history…</p>
+            ) : (priceHistory.data?.length ?? 0) === 0 ? (
+              <p className="muted small">No price changes recorded yet. A snapshot is written on create and whenever price or stock changes.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>When</th><th>Price</th><th>Stock</th><th>Reason</th></tr></thead>
+                  <tbody>
+                    {(priceHistory.data ?? []).map((point, index) => (
+                      <tr key={`${point.captured_at}-${index}`}>
+                        <td><span className="muted small">{fmtDateTime(point.captured_at)}</span></td>
+                        <td className="num">{fmtMoney(point.price, point.currency)}</td>
+                        <td>{point.stock ?? "—"}</td>
+                        <td><Badge tone="neutral">{point.reason}</Badge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+
           <Card title="Data quality" subtitle="Weighted completeness of the universal schema">
             <div className="row" style={{ gap: 14 }}>
               <span className={`kpi-icon kpi-icon-${qualityTone(p?.quality_score ?? 0)}`} style={{ width: 54, height: 54, fontSize: 18, fontWeight: 700 }}>

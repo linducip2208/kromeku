@@ -189,7 +189,10 @@ func TestWooCommercePublishFlow(t *testing.T) {
 		t.Fatalf("expected updated status, got %v", list[0])
 	}
 
-	// Sync only queues products that are already mapped.
+	// Sync only queues products that changed since the last successful sync.
+	if _, err := suite.app.DB.Exec(`UPDATE products SET price=81000, updated_at=UTC_TIMESTAMP(3) WHERE id=?`, productID); err != nil {
+		t.Fatal(err)
+	}
 	status, env, raw = suite.do(t, http.MethodPost, "/api/v1/woocommerce/sync", s.Token, map[string]any{
 		"store_ids": []string{storeID},
 	}, nil)

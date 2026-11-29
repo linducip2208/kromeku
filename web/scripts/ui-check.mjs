@@ -99,6 +99,7 @@ async function seed() {
 const ROUTES = [
   "/overview",
   "/products",
+  "/review",
   "/sources",
   "/connectors",
   "/jobs",

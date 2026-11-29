@@ -161,7 +161,7 @@ func TestBuildPayloadMapsProductFields(t *testing.T) {
 		Stock:    sql.NullInt64{Int64: 0, Valid: true},
 		Currency: "IDR", Category: "Clothing",
 	}
-	payload := buildPayload(product, []string{"https://cdn.example.com/a.jpg"}, 7, true, "draft", nil, false)
+	payload := buildPayload(product, []string{"https://cdn.example.com/a.jpg"}, 7, true, "draft", nil, false, nil)
 	if payload["regular_price"] != "100000.00" || payload["sale_price"] != "80000.00" {
 		t.Fatalf("unexpected prices: %v / %v", payload["regular_price"], payload["sale_price"])
 	}
@@ -186,7 +186,7 @@ func TestBuildPayloadRespectsSyncFlags(t *testing.T) {
 		StockStatus: "in_stock",
 	}
 	store := &Store{SyncPrice: false, SyncStock: false, SyncDescription: false, SyncImages: false}
-	payload := buildPayload(product, []string{"https://cdn.example.com/a.jpg"}, 0, false, "publish", store, true)
+	payload := buildPayload(product, []string{"https://cdn.example.com/a.jpg"}, 0, false, "publish", store, true, nil)
 	for _, key := range []string{"regular_price", "sale_price", "manage_stock", "stock_quantity", "stock_status", "description", "short_description", "images"} {
 		if _, exists := payload[key]; exists {
 			t.Fatalf("key %q should be omitted when sync is disabled", key)
@@ -230,7 +230,7 @@ func TestNewClientRequiresHTTPSWithoutPrivateOptIn(t *testing.T) {
 
 func TestBuildPayloadOmitsEmptyStatusForSync(t *testing.T) {
 	product := &productRow{Title: "Dress", Description: "desc", StockStatus: "in_stock"}
-	payload := buildPayload(product, nil, 0, false, "", nil, true)
+	payload := buildPayload(product, nil, 0, false, "", nil, true, nil)
 	if _, exists := payload["status"]; exists {
 		t.Fatal("sync payload must not change the remote status")
 	}

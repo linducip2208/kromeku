@@ -28,6 +28,17 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Post("/extractions/sessions/{id}/resume", h.sessionAction("resume"))
 	r.Post("/extractions/sessions/{id}/cancel", h.sessionAction("cancel"))
 	r.Get("/extractions/history", h.history)
+	r.Get("/connectors/health", h.adapterHealth)
+}
+
+func (h *Handler) adapterHealth(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	list, err := h.svc.AdapterHealth(r.Context(), p.TenantID)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, list, nil)
 }
 
 func (h *Handler) extract(w http.ResponseWriter, r *http.Request) {

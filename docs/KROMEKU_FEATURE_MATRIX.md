@@ -9,7 +9,7 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Feature | Status | Evidence / gap |
 |---|---|---|
 | Go 100% backend, no ORM | CV | `go build ./...`, 89 Go files |
-| MySQL schema + migrations | CV | 13 migrations; fresh DB created by integration TestMain |
+| MySQL schema + migrations | CV | 14 migrations; fresh DB created by integration TestMain |
 | Tenant isolation (queries + middleware) | CV | Sunset isolation tests + new WooCommerce isolation test |
 | RBAC (owner/admin/member/viewer) | CV | middleware + role tests |
 | API keys with method-aware scopes | CV | existing tests |
@@ -24,7 +24,7 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 |---|---|---|
 | DOM extraction | CV | winner tests + extension extractor tests |
 | JSON-LD / Open Graph / meta / microdata | CV | `internal/connectors` tests |
-| Shopee adapter | IU | unit fixtures only; no live marketplace test (ToS/CAPTCHA constraints) |
+| Shopee adapter | IU | URL item-id stamping + fixture tests; extension now reads embedded state and variants; no live marketplace test |
 | Tokopedia adapter | IU | unit fixtures only |
 | Shopify adapter | CV | fixture tests including variants |
 | WooCommerce / WordPress source adapter | CV | fixture tests |
@@ -59,7 +59,9 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Edit title/description/price/SKU/stock/category/tags/attributes/variations/images | CV | API + UI |
 | Status lifecycle (imported→published→failed/archived) | PI | catalog statuses exist; publish state lives in the WooCommerce mapping, not on the product row |
 | Normalization (price/currency/URL/SKU/attributes) | CV | product tests |
-| History (original, changes, prices, images) | CV | product history tables/service |
+| History (original, changes, prices, images) | CV | product history + `product_price_history` snapshots on create/price/stock change |
+| Price history API + product detail | CV | `GET /products/{id}/price-history`; integration test |
+| Review queue | CV | products missing title/price/images or low quality; API + page |
 | Product history retention by plan | PI | column exists; retention job not verified |
 
 ## Image processing
@@ -89,7 +91,8 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Price / sale price | CV | payload test (`regular_price`/`sale_price`) |
 | Stock + stock status | CV | payload test |
 | SKU, categories, tags | PI | SKU/category supported; tags not mapped |
-| Variable products / variations | NI | simple products only; unsupported types must be documented to users |
+| Variable products / variations | CV | variable parent + variations, update/delete stale; mock REST integration test; real store unverified |
+| Price rules (markup + rounding) | CV | per-store markup/rounding applied to simple + variation prices |
 | Image upload / featured / gallery | PI | src list sent; remote media attachment not verified |
 | Bulk publish | CV | up to 500 products × 20 stores per request, queue-per-product |
 | Publish to selected/all stores | CV | store_ids validated and queued |
@@ -98,10 +101,13 @@ Evidence types: unit test, integration test (MySQL + httptest), static/type chec
 | Product mapping ledger | CV | unique `(store, product)`, remote ID/URL/SKU/status/error |
 | Category mapping | CV | mock remote categories, upsert + delete |
 | Attribute/variation/brand/tag mapping | NI | category mapping only |
-| Automatic category suggestions | NI | no suggestion engine |
+| Automatic category suggestions | CV | token-overlap ranking endpoint + dashboard suggestions; never auto-assigns |
 | Sync price/stock/description/images | CV | per-store toggles; update payload tested |
 | Sync conflict prevention | CV | remote product edited only through mapping; no blind overwrite of unmapped products |
 | Verified success only | CV | mapping written after non-zero remote ID |
+| Publish preflight | CV | per-product errors/warnings; invalid products are skipped, not queued |
+| Adapter health | CV | success/failure per tenant+connector+host, error code, dashboard table |
+| Changed-only sync | CV | sync selects mapped products whose catalog row changed since last sync |
 | Real WooCommerce store verification | IU | requires operator credentials; mock covers protocol |
 
 ## Bulk jobs / automation

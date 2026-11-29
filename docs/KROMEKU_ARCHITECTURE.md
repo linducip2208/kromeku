@@ -61,7 +61,7 @@ Handlers never trust client tenant IDs: the tenant comes from the authenticated 
 
 Jobs are durable rows with `run_at`, `attempts`, `max_attempts`, idempotency keys, locking and dead-letter state. Retries use exponential backoff. No unbounded goroutines: the worker starts `WORKER_COUNT` consumers.
 
-## 3. Data model (WooCommerce additions, migration 0013)
+## 3. Data model (WooCommerce additions, migrations 0013–0014)
 
 ```
 woocommerce_stores
@@ -86,6 +86,8 @@ woocommerce_category_map
 ```
 
 `plans.max_woocommerce_stores` was added and seeded (free 1, pro 3, business 10, enterprise 100).
+
+Migration 0014 adds per-store price markup/rounding, `remote_variation_map`, `product_price_history` and tenant-scoped `adapter_health`.
 
 ## 4. Publish flow
 

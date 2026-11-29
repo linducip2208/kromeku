@@ -251,6 +251,7 @@ func (r *Repo) UpsertTx(ctx context.Context, tx *sql.Tx, tenantID string, n *dom
 	created := existing == nil
 	updatedFields := []string{}
 	priceChanged := false
+	stockChanged := false
 	if created {
 		productID = ids.New()
 		insertSQL := `INSERT INTO products
@@ -311,6 +312,9 @@ func (r *Repo) UpsertTx(ctx context.Context, tx *sql.Tx, tenantID string, n *dom
 				}
 				if c.field == "price" {
 					priceChanged = true
+				}
+				if c.field == "stock" {
+					stockChanged = true
 				}
 			}
 		}
@@ -374,6 +378,27 @@ func (r *Repo) UpsertTx(ctx context.Context, tx *sql.Tx, tenantID string, n *dom
 			return nil, err
 		}
 	}
+	if created || priceChanged || stockChanged {
+		reason := "change"
+		switch {
+		case created:
+			reason = "created"
+		case priceChanged:
+			reason = "price"
+		case stockChanged:
+			reason = "stock"
+		}
+		currency := p.Currency
+		if currency == "" {
+			currency = "IDR"
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO product_price_history
+			(id, tenant_id, product_id, price, original_price, stock, currency, reason, captured_at)
+			VALUES (?,?,?,?,?,?,?,?,?)`, ids.New(), tenantID, productID, nullF(p.Price), nullF(p.OriginalPrice),
+			nullI(p.Stock), currency, reason, now); err != nil {
+			return nil, err
+		}
+	}
 	return &UpsertResult{Product: &Product{ID: productID}, Created: created, UpdatedFields: updatedFields,
 		PriceChanged: priceChanged, DuplicateOfID: duplicateOf}, nil
 }
@@ -383,6 +408,94 @@ func connectorVersion(p domain.Product) string {
 		return "1.0.0"
 	}
 	return "1.0.0"
+}
+
+func (r *Repo) PriceHistory(ctx context.Context, tenantID, productID string, limit int) ([]PricePoint, error) {
+	if limit <= 0 || limit > 365 {
+		limit = 90
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT price, original_price, stock, currency, reason, captured_at
+		FROM product_price_history WHERE tenant_id=? AND product_id=? ORDER BY captured_at DESC LIMIT ?`,
+		tenantID, productID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []PricePoint{}
+	for rows.Next() {
+		var p PricePoint
+		var price, original sql.NullFloat64
+		var stock sql.NullInt64
+		if err := rows.Scan(&price, &original, &stock, &p.Currency, &p.Reason, &p.CapturedAt); err != nil {
+			return nil, err
+		}
+		if price.Valid {
+			p.Price = &price.Float64
+		}
+		if original.Valid {
+			p.OriginalPrice = &original.Float64
+		}
+		if stock.Valid {
+			v := int(stock.Int64)
+			p.Stock = &v
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// ReviewQueue lists products that cannot be published safely without editing.
+func (r *Repo) ReviewQueue(ctx context.Context, tenantID string, limit int) ([]ReviewItem, int, error) {
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	cond := `p.tenant_id=? AND p.deleted_at IS NULL AND (
+		p.title='' OR p.price IS NULL OR p.price<=0 OR p.quality_score<50 OR
+		NOT EXISTS (SELECT 1 FROM product_images pi WHERE pi.product_id=p.id))`
+	var total int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM products p WHERE `+cond, tenantID).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	rows, err := r.db.QueryContext(ctx, productSelect+` WHERE `+cond+`
+		ORDER BY p.quality_score ASC, p.updated_at DESC LIMIT ?`, tenantID, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	items := []ReviewItem{}
+	for rows.Next() {
+		p, err := scanProduct(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		items = append(items, ReviewItem{Product: *p})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	ptrs := make([]*Product, 0, len(items))
+	for i := range items {
+		ptrs = append(ptrs, &items[i].Product)
+	}
+	if err := r.attachChildren(ctx, tenantID, ptrs, false); err != nil {
+		return nil, 0, err
+	}
+	for i := range items {
+		p := &items[i].Product
+		if p.Title == "" {
+			items[i].Issues = append(items[i].Issues, "title missing")
+		}
+		if p.Price == nil || *p.Price <= 0 {
+			items[i].Issues = append(items[i].Issues, "price missing")
+		}
+		if len(p.Images) == 0 {
+			items[i].Issues = append(items[i].Issues, "no images")
+		}
+		if p.QualityScore < 50 {
+			items[i].Issues = append(items[i].Issues, "low quality score")
+		}
+	}
+	return items, total, nil
 }
 
 func insertHistory(ctx context.Context, tx *sql.Tx, tenantID, productID, kind, field, oldV, newV, actorID, actorType string) error {

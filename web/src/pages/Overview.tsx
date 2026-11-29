@@ -15,6 +15,7 @@ export function OverviewPage() {
   const jobs = useQuery<Job[]>("/extraction-jobs?per_page=5");
   const usage = useQuery<{ usage: UsageSummary; credit_history: unknown[] }>("/usage");
   const woo = useQuery<WooStats>("/woocommerce/stats");
+  const review = useQuery<{ total: number }>("/products/review-queue?limit=1");
 
   const data = overview.data;
   const daily = (data?.daily_added ?? []).map((d) => ({ label: d.date.slice(5), value: d.count }));
@@ -71,7 +72,7 @@ export function OverviewPage() {
       </section>
 
       <div className="kpi-grid" style={{ marginBottom: 16 }}>
-        <Kpi label="Products" value={overview.loading ? <Skeleton width={70} height={24} /> : fmtCompact(data?.products)} icon="products" tone="accent" hint={data ? `${data.products_last_7d} added in the last 7 days` : undefined} />
+        <Kpi label="Products" value={overview.loading ? <Skeleton width={70} height={24} /> : fmtCompact(data?.products)} icon="products" tone="accent" hint={data ? `${data.products_last_7d} added in the last 7 days · ${review.data?.total ?? 0} need review` : undefined} />
         <Kpi label="Avg. data quality" value={overview.loading ? <Skeleton width={54} height={24} /> : `${data?.avg_quality ?? 0}`} icon="analytics" tone={qualityTone(data?.avg_quality ?? 0)} hint={data ? `${data.low_quality} products below 50` : undefined} />
         <Kpi label="Extractions (30d)" value={overview.loading ? <Skeleton width={60} height={24} /> : fmtCompact(data?.extractions_30d)} icon="jobs" tone="info" hint={data ? `${data.extraction_succeeded_30d} completed · ${data.extraction_failed_30d} failed` : undefined} />
         <Kpi label="Credits balance" value={usage.loading ? <Skeleton width={60} height={24} /> : fmtCompact(usage.data?.usage.credits_balance)} icon="billing" tone="success" hint={usage.data ? `${creditUsed} used this period` : undefined} />

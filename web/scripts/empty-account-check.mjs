@@ -14,6 +14,7 @@ const password = "EmptyWorkspace123!";
 const ROUTES = [
   "/overview",
   "/products",
+  "/review",
   "/sources",
   "/connectors",
   "/jobs",

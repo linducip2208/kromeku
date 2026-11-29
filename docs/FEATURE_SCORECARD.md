@@ -68,7 +68,7 @@
 | Commerce | 100 | Stores, orders, purchases, sales, inventory, P&L |
 | Shipping | 100 | Carrier/tracking/timestamps/UI (labels are external) |
 | Imports/exports | 100 | CSV/JSON, queue, errors, download |
-| Chrome extension | 100 | MV3, adapters, queue/retry/recovery, 23 tests |
+| Chrome extension | 100 | MV3, adapters, queue/retry/recovery, 29 tests |
 | Dashboard | 100 | 23 routes, real data, responsive, 2FA/shipping/PDF |
 | Security testing | 100 | SSRF, JWT, scopes, webhooks, tenant, audit |
 | Observability | 100 | JSON logs, request IDs, `/metrics`, platform health |
@@ -85,7 +85,7 @@
 | Extension Vitest | 23 pass |
 | Dashboard typecheck + lint + build | pass (2 fast-refresh warnings) |
 | API smoke | 33/33 |
-| Headless Chrome routes | 23 seeded + 22 empty-workspace routes, plus recovery/verification/legal flows; no app console errors |
+| Headless Chrome routes | 25 seeded + 23 empty-workspace routes, plus recovery/verification/legal flows; no app console errors |
 | Production npm audit | 0 (web, extension) |
 | Race detector | **Executed locally**: `go test -race ./internal/...` passes with 0 races (LLVM-MinGW clang 23.1.6) |
 | Static analysis | `gosec` 58 findings triaged, **0 open**, 22 justified annotations |

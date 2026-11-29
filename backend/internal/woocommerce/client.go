@@ -141,6 +141,12 @@ type ProductResponse struct {
 	Status    string `json:"status"`
 }
 
+type VariationResponse struct {
+	ID     int64  `json:"id"`
+	SKU    string `json:"sku"`
+	Status string `json:"status"`
+}
+
 func (c *Client) request(ctx context.Context, method, path string, query url.Values, body any) ([]byte, http.Header, error) {
 	target := c.base + path
 	if len(query) > 0 {
@@ -244,4 +250,34 @@ func (c *Client) UpdateProduct(ctx context.Context, remoteID int64, payload map[
 		return nil, fmt.Errorf("decode product: %w", err)
 	}
 	return &product, nil
+}
+
+func (c *Client) CreateVariation(ctx context.Context, productID int64, payload map[string]any) (*VariationResponse, error) {
+	data, _, err := c.request(ctx, http.MethodPost, "/products/"+strconv.FormatInt(productID, 10)+"/variations", nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	var variation VariationResponse
+	if err := json.Unmarshal(data, &variation); err != nil {
+		return nil, fmt.Errorf("decode variation: %w", err)
+	}
+	return &variation, nil
+}
+
+func (c *Client) UpdateVariation(ctx context.Context, productID, variationID int64, payload map[string]any) (*VariationResponse, error) {
+	path := "/products/" + strconv.FormatInt(productID, 10) + "/variations/" + strconv.FormatInt(variationID, 10)
+	data, _, err := c.request(ctx, http.MethodPut, path, nil, payload)
+	if err != nil {
+		return nil, err
+	}
+	var variation VariationResponse
+	if err := json.Unmarshal(data, &variation); err != nil {
+		return nil, fmt.Errorf("decode variation: %w", err)
+	}
+	return &variation, nil
+}
+
+func (c *Client) DeleteVariation(ctx context.Context, productID, variationID int64) error {
+	_, _, err := c.request(ctx, http.MethodDelete, "/products/"+strconv.FormatInt(productID, 10)+"/variations/"+strconv.FormatInt(variationID, 10), url.Values{"force": {"true"}}, nil)
+	return err
 }

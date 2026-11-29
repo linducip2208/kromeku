@@ -42,7 +42,7 @@ export const ADAPTERS: SiteAdapter[] = [
     priority: 90,
     version: "1.0.0",
     hosts: [/(^|\.)shopee\.(co\.id|com\.my|sg|ph|co\.th|vn|tw|com\.br|com\.mx|com)$/i],
-    productPath: /\/(product|item)\//i,
+    productPath: /\/(product|item)\/|-i\./i,
     selectors: {
       title: ["h1", "[class*='product-name']", "[data-testid*='product-name']"],
       price: ["[class*='price']", "[data-testid*='price']"],
@@ -52,7 +52,7 @@ export const ADAPTERS: SiteAdapter[] = [
       seller: ["[class*='shop-name']", "[class*='seller']"],
       rating: ["[class*='rating']"],
       soldCount: ["[class*='sold']"],
-      productLink: ["a[href*='/product/']"],
+      productLink: ["a[href*='/product/']", "a[href*='-i.']"],
     },
     fixPrice: (price, currency, doc) => {
       // Some Shopee surfaces expose prices in 1/100000 units. Only rescale when

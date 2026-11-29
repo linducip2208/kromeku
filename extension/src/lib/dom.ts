@@ -98,6 +98,10 @@ export function parseCount(raw: string): number | undefined {
 
 export function stripHtml(value: string): string {
   if (!value) return "";
+  if (typeof DOMParser !== "undefined") {
+    const parsed = new DOMParser().parseFromString(value, "text/html");
+    return textOf(parsed.body);
+  }
   if (typeof document !== "undefined") {
     const div = document.createElement("div");
     div.innerHTML = value;

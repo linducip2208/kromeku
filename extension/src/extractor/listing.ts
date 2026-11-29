@@ -135,6 +135,8 @@ function extractImage(container: Element, pageUrl: string): string | undefined {
 }
 
 function extractExternalId(url: URL): string | undefined {
+  const dotted = url.pathname.match(/-i\.(\d+)\.(\d+)/);
+  if (dotted?.[2]) return dotted[2];
   const pathMatch = url.pathname.match(/\/(?:product|products|item|items|p|dp)\/([A-Za-z0-9_-]+)/);
   if (pathMatch?.[1]) return pathMatch[1];
   const itemId = url.searchParams.get("itemid") ?? url.searchParams.get("item_id") ?? url.searchParams.get("id");

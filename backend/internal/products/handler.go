@@ -26,11 +26,13 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/", h.list)
 		r.Post("/", h.ingest)
 		r.Get("/stats", h.stats)
+		r.Get("/review-queue", h.reviewQueue)
 		r.Post("/bulk", h.bulk)
 		r.Get("/{id}", h.get)
 		r.Patch("/{id}", h.update)
 		r.Delete("/{id}", h.delete)
 		r.Get("/{id}/history", h.history)
+		r.Get("/{id}/price-history", h.priceHistory)
 		r.Get("/{id}/duplicates", h.duplicates)
 		r.Post("/{id}/merge", h.merge)
 	})
@@ -184,6 +186,28 @@ func (h *Handler) history(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.OK(w, r, entries, nil)
+}
+
+func (h *Handler) priceHistory(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	limit := httpx.QueryInt(r.URL.Query(), "limit", 90)
+	points, err := h.svc.PriceHistory(r.Context(), p.TenantID, chi.URLParam(r, "id"), limit)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, points, nil)
+}
+
+func (h *Handler) reviewQueue(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	limit := httpx.QueryInt(r.URL.Query(), "limit", 100)
+	items, total, err := h.svc.ReviewQueue(r.Context(), p.TenantID, limit)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, map[string]any{"items": items, "total": total}, nil)
 }
 
 func (h *Handler) duplicates(w http.ResponseWriter, r *http.Request) {

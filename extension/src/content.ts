@@ -4,6 +4,7 @@ import { collectListing } from "./extractor/listing";
 import { extractProduct, qualityScore } from "./extractor/product";
 import { loadSettings } from "./lib/settings";
 import { defaultStore } from "./lib/storage";
+import { ExtractionError } from "./lib/errors";
 import type { Message } from "./messaging";
 
 const store = defaultStore();
@@ -71,7 +72,11 @@ chrome.runtime.onMessage.addListener((message: unknown, _sender, sendResponse) =
           sendResponse({ ok: false, error: "Unsupported content-script message" });
       }
     } catch (err) {
-      sendResponse({ ok: false, error: err instanceof Error ? err.message : "Extraction failed" });
+      sendResponse({
+        ok: false,
+        error: err instanceof Error ? err.message : "Extraction failed",
+        code: err instanceof ExtractionError ? err.code : undefined,
+      });
     }
   })();
   return true;

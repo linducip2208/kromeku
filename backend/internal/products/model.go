@@ -83,6 +83,20 @@ type HistoryEntry struct {
 	CreatedAt  time.Time `json:"created_at"`
 }
 
+type PricePoint struct {
+	Price         *float64  `json:"price,omitempty"`
+	OriginalPrice *float64  `json:"original_price,omitempty"`
+	Stock         *int      `json:"stock,omitempty"`
+	Currency      string    `json:"currency"`
+	Reason        string    `json:"reason"`
+	CapturedAt    time.Time `json:"captured_at"`
+}
+
+type ReviewItem struct {
+	Product Product  `json:"product"`
+	Issues  []string `json:"issues"`
+}
+
 type ListFilter struct {
 	Query          string
 	SourceID       string

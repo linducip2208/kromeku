@@ -13,6 +13,25 @@ import (
 
 var ErrSiteRequiresBrowser = errors.New("this marketplace renders product data in the browser; use the Chrome extension to extract this page")
 
+var (
+	shopeeDottedID = regexp.MustCompile(`-i\.(\d+)\.(\d+)`)
+	shopeePathID   = regexp.MustCompile(`/product/(\d+)/(\d+)`)
+)
+
+// shopeeItemID extracts the public item id from both Shopee URL shapes.
+func shopeeItemID(u *url.URL) string {
+	if u == nil {
+		return ""
+	}
+	if m := shopeeDottedID.FindStringSubmatch(u.Path); len(m) == 3 {
+		return m[2]
+	}
+	if m := shopeePathID.FindStringSubmatch(u.Path); len(m) == 3 {
+		return m[2]
+	}
+	return ""
+}
+
 type Shopee struct{}
 
 func (Shopee) Key() string     { return "shopee" }
@@ -69,6 +88,9 @@ func (Shopee) Extract(ctx context.Context, in Input) (*domain.Product, error) {
 		if v := firstMatch(string(in.HTML), `"shop_name"\s*:\s*"([^"]+)"`); v != "" {
 			p.SellerName = v
 		}
+	}
+	if p.ExternalID == "" {
+		p.ExternalID = shopeeItemID(in.URL)
 	}
 	return p, nil
 }

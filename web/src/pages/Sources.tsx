@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
-import { fmtDateTime, statusTone, timeAgo } from "../lib/format";
-import type { ConnectorInfo, Source } from "../lib/types";
+import { fmtDateTime, fmtNumber, statusTone, timeAgo } from "../lib/format";
+import type { AdapterHealth, ConnectorInfo, Source } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, Field, Icon, Modal, PageHeader } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -257,6 +257,7 @@ export function SourcesPage() {
 
 export function ConnectorsPage() {
   const connectors = useQuery<ConnectorInfo[]>("/connectors");
+  const health = useQuery<AdapterHealth[]>("/connectors/health");
   return (
     <>
       <PageHeader
@@ -291,6 +292,33 @@ export function ConnectorsPage() {
         ))}
         {connectors.loading && <Card><p className="muted small">Loading connectors…</p></Card>}
       </div>
+      <Card title="Adapter health" subtitle="Success and failure counts recorded per tenant, connector and host" padded={false}>
+        <DataTable
+          rows={health.data ?? []}
+          loading={health.loading}
+          error={health.error?.message}
+          rowKey={(h) => `${h.connector}:${h.host}`}
+          empty={<EmptyState icon="connectors" title="No extraction activity yet" description="Run a single extraction or a batch; health is recorded automatically." />}
+          columns={[
+            { key: "connector", header: "Connector", render: (h) => <Badge tone="accent">{h.connector}</Badge> },
+            { key: "host", header: "Host", render: (h) => <span className="mono small">{h.host}</span> },
+            { key: "success", header: "Success", render: (h) => <span className="num">{fmtNumber(h.successes)}</span> },
+            { key: "failure", header: "Failed", render: (h) => <span className="num">{fmtNumber(h.failures)}</span> },
+            {
+              key: "rate",
+              header: "Success rate",
+              render: (h) => <Badge tone={h.success_rate >= 95 ? "success" : h.success_rate >= 70 ? "warning" : "danger"}>{h.success_rate.toFixed(1)}%</Badge>,
+            },
+            {
+              key: "last",
+              header: "Last error",
+              render: (h) => h.last_error
+                ? <div className="cell-main"><strong className="small">{h.last_error_code}</strong><span>{h.last_error}</span></div>
+                : <span className="muted small">None</span>,
+            },
+          ]}
+        />
+      </Card>
       <Card title="Adding a connector" className="stack" >
         <p className="small" style={{ color: "var(--text-2)" }}>
           Backend connectors implement a small Go interface (Key, Name, Version, Match, Extract). Register the adapter in

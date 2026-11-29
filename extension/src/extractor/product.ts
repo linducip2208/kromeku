@@ -18,6 +18,8 @@ import {
 } from "../lib/dom";
 import { detectCurrency, parsePrice, roundPrice } from "../lib/money";
 import type { SiteAdapter } from "./adapters";
+import { extractShopeeProduct, shopeeChallenge } from "./shopee";
+import { ExtractionError } from "../lib/errors";
 
 export interface BuildOptions {
   now?: Date;
@@ -483,8 +485,9 @@ class Builder {
     }
   }
 
-  finish(): ExtractedProduct {
+  finish(allowTitleOnly = false): ExtractedProduct {
     const hasSignal =
+      allowTitleOnly ||
       this.structured ||
       this.product.price !== undefined ||
       this.product.images.length > 0 ||
@@ -613,23 +616,57 @@ function breadcrumb(doc: Document): string | undefined {
 
 export function extractProduct(doc: Document, pageUrl: string, adapter: SiteAdapter, options: BuildOptions = {}): ExtractedProduct {
   const now = options.now ?? new Date();
+  if (adapter.key === "shopee" && shopeeChallenge(doc)) {
+    throw new ExtractionError("challenge", "Shopee returned a verification challenge. Open the page normally in your browser and try again; Kromeku does not bypass bot checks.");
+  }
   const builder = new Builder(doc, pageUrl, adapter, now);
+  const shopeeExtra = adapter.key === "shopee" ? extractShopeeProduct(doc, pageUrl) : null;
+  if (shopeeExtra?.product.title) builder.setTitle(shopeeExtra.product.title);
   builder.applyJsonLd();
   builder.applyMicrodata();
   builder.applyOpenGraph();
   builder.applyDom();
-  const product = builder.finish();
+  let product: ExtractedProduct;
+  try {
+    product = builder.finish(adapter.key === "shopee" && !!shopeeExtra?.product.title);
+  } catch (err) {
+    if (adapter.key === "shopee" && shopeeChallenge(doc)) {
+      throw new ExtractionError("challenge", "Shopee returned a verification challenge. Open the page normally in your browser and try again; Kromeku does not bypass bot checks.");
+    }
+    if (err instanceof ExtractionError) throw err;
+    throw new ExtractionError("layout_changed", err instanceof Error ? err.message : "No product data found on this page.");
+  }
   // Shopify variant JSON is a public storefront island; map it when present.
   if (adapter.key === "shopify" && !product.variants?.length) {
     const variants = shopifyVariants(doc);
     if (variants.length > 0) product.variants = variants;
   }
   if (adapter.key === "shopee") {
-    const seller = firstMatch(doc.documentElement.innerHTML, /"shop_name"\s*:\s*"([^"]+)"/);
-    if (seller && !product.seller_name) product.seller_name = seller;
+    const extra = shopeeExtra ?? extractShopeeProduct(doc, pageUrl);
+    const p = extra.product;
+    if (!product.title && p.title) product.title = p.title;
+    if (!product.description && p.description) product.description = p.description;
+    if (product.price === undefined && p.price !== undefined) product.price = p.price;
+    if (product.original_price === undefined && p.original_price !== undefined) product.original_price = p.original_price;
+    if (!product.currency && p.currency) product.currency = p.currency;
+    if (product.stock === undefined && p.stock !== undefined) product.stock = p.stock;
+    if (product.sold_count === undefined && p.sold_count !== undefined) product.sold_count = p.sold_count;
+    if (product.rating === undefined && p.rating !== undefined) product.rating = p.rating;
+    if (product.review_count === undefined && p.review_count !== undefined) product.review_count = p.review_count;
+    if (!product.seller_name && p.seller_name) product.seller_name = p.seller_name;
+    if (!product.external_id && p.external_id) product.external_id = p.external_id;
+    if (product.images.length === 0 && p.images?.length) product.images = p.images;
+    if (!product.variants?.length && p.variants?.length) product.variants = p.variants;
+    if (p.attributes) product.attributes = { ...p.attributes, ...(product.attributes ?? {}) };
+    if (extra.warnings.length > 0) {
+      product.warnings = Array.from(new Set([...(product.warnings ?? []), ...extra.warnings]));
+    }
   }
   if (!product.title) {
-    throw new Error("No product title found on this page");
+    if (adapter.key === "shopee" && shopeeChallenge(doc)) {
+      throw new ExtractionError("challenge", "Shopee returned a verification challenge. Open the page normally in your browser and try again; Kromeku does not bypass bot checks.");
+    }
+    throw new ExtractionError("layout_changed", "No product title found on this page. The layout may have changed.");
   }
   product.url = pageUrl;
   product.connector = adapter.key;

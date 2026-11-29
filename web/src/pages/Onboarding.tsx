@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api";
 import { useQuery } from "../lib/useQuery";
-import type { ExportRecord, ImportRecord, Source } from "../lib/types";
+import type { ExportRecord, ImportRecord, Source, WooStats, WooStore } from "../lib/types";
 import { Badge, Button, Card, Icon, PageHeader } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
@@ -13,6 +13,9 @@ export function OnboardingPage() {
   const sources = useQuery<Source[]>("/sources");
   const imports = useQuery<ImportRecord[]>("/imports?per_page=5");
   const exports = useQuery<ExportRecord[]>("/exports?per_page=5");
+  const stores = useQuery<WooStore[]>("/woocommerce/stores");
+  const wooStats = useQuery<WooStats>("/woocommerce/stats");
+  const review = useQuery<{ total: number }>("/products/review-queue?limit=1");
 
   const steps = [
     {
@@ -38,6 +41,30 @@ export function OnboardingPage() {
       to: "/imports",
       action: "Import file",
       icon: "imports",
+    },
+    {
+      title: "Connect a WooCommerce store",
+      description: "Add the store URL and REST API keys, test the connection, and map source categories.",
+      done: (stores.data?.length ?? 0) > 0,
+      to: "/woocommerce?tab=stores",
+      action: "Connect store",
+      icon: "stores",
+    },
+    {
+      title: "Review before publishing",
+      description: "Fix products missing a title, price or image so preflight can pass.",
+      done: !!review.data && review.data.total === 0,
+      to: "/review",
+      action: "Open review queue",
+      icon: "alert",
+    },
+    {
+      title: "Publish your first product",
+      description: "Queue a draft to WooCommerce. Success is recorded only after the store returns a product ID.",
+      done: (wooStats.data?.published ?? 0) > 0,
+      to: "/woocommerce?tab=publish",
+      action: "Publish products",
+      icon: "exports",
     },
     {
       title: "Review your plan",

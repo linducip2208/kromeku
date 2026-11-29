@@ -7,6 +7,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { OverviewPage } from "./pages/Overview";
 import { ProductDetailPage } from "./pages/ProductDetail";
 import { ProductsPage } from "./pages/Products";
+import { ReviewQueuePage } from "./pages/Review";
 import { ConnectorsPage, SourcesPage } from "./pages/Sources";
 import { HistoryPage, JobsPage } from "./pages/Jobs";
 import { StoresPage } from "./pages/Stores";
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/overview" element={<OverviewPage />} />
         <Route path="/products" element={<ProductsPage />} />
         <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="/review" element={<ReviewQueuePage />} />
         <Route path="/sources" element={<SourcesPage />} />
         <Route path="/connectors" element={<ConnectorsPage />} />
         <Route path="/jobs" element={<JobsPage />} />

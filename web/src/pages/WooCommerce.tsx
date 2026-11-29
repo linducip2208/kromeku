@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { fmtDateTime, fmtNumber, statusTone } from "../lib/format";
-import type { Product, WooCategory, WooCategoryMap, WooProductMap, WooStats, WooStore } from "../lib/types";
+import type { Product, WooCategory, WooCategoryMap, WooPreflight, WooProductMap, WooStats, WooStore, WooSuggestion } from "../lib/types";
 import { buildQuery, useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, DataTable, EmptyState, ErrorState, Field, Kpi, Modal, PageHeader, Tabs } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -17,6 +17,8 @@ interface StoreForm {
   consumer_secret: string;
   api_version: string;
   default_status: string;
+  price_markup_pct: string;
+  price_rounding: string;
   verify_ssl: boolean;
   sync_price: boolean;
   sync_stock: boolean;
@@ -31,6 +33,8 @@ const blankStore: StoreForm = {
   consumer_secret: "",
   api_version: "wc/v3",
   default_status: "draft",
+  price_markup_pct: "0",
+  price_rounding: "0",
   verify_ssl: true,
   sync_price: true,
   sync_stock: true,
@@ -64,6 +68,8 @@ export function WooCommercePage() {
         base_url: form.base_url.trim(),
         api_version: form.api_version,
         default_status: form.default_status,
+        price_markup_pct: Number(form.price_markup_pct || 0),
+        price_rounding: Number(form.price_rounding || 0),
         verify_ssl: form.verify_ssl,
         sync_price: form.sync_price,
         sync_stock: form.sync_stock,
@@ -120,7 +126,7 @@ export function WooCommercePage() {
         meta={<Badge tone="neutral">{storeList.length} stores</Badge>}
       />
 
-      <div className="grid grid-kpi" style={{ marginBottom: 24 }}>
+      <div className="kpi-grid" style={{ marginBottom: 24 }}>
         <Kpi label="Stores" value={fmtNumber(stats.data?.stores ?? 0)} icon="stores" />
         <Kpi label="Published" value={fmtNumber(stats.data?.published ?? 0)} icon="check" />
         <Kpi label="Failed" value={fmtNumber(stats.data?.failed ?? 0)} icon="alert" />
@@ -159,6 +165,16 @@ export function WooCommercePage() {
               },
               { key: "api", header: "API", render: (s) => <span className="mono small">{s.api_version}</span> },
               { key: "default", header: "Default status", render: (s) => <Badge tone="neutral">{s.default_status}</Badge> },
+              {
+                key: "pricing",
+                header: "Pricing",
+                render: (s) => (
+                  <span className="muted small">
+                    {s.price_markup_pct ? `${s.price_markup_pct}% markup` : "source price"}
+                    {s.price_rounding ? ` · round ${fmtNumber(s.price_rounding)}` : ""}
+                  </span>
+                ),
+              },
               {
                 key: "sync",
                 header: "Sync fields",
@@ -199,6 +215,8 @@ export function WooCommercePage() {
                         consumer_secret: "",
                         api_version: s.api_version,
                         default_status: s.default_status,
+                        price_markup_pct: String(s.price_markup_pct ?? 0),
+                        price_rounding: String(s.price_rounding ?? 0),
                         verify_ssl: s.verify_ssl,
                         sync_price: s.sync_price,
                         sync_stock: s.sync_stock,
@@ -247,6 +265,22 @@ export function WooCommercePage() {
                 <option value="publish">Published</option>
               </select>
             </Field>
+            <Field label="Markup %" hint="Applied to source price before publishing">
+              <input className="input" type="number" step="0.1" value={form.price_markup_pct} onChange={(e) => setForm({ ...form, price_markup_pct: e.target.value })} />
+            </Field>
+            <Field label="Round price to">
+              <select className="select" value={form.price_rounding} onChange={(e) => setForm({ ...form, price_rounding: e.target.value })}>
+                <option value="0">No rounding</option>
+                <option value="1">1</option>
+                <option value="10">10</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="500">500</option>
+                <option value="1000">1,000</option>
+                <option value="5000">5,000</option>
+                <option value="10000">10,000</option>
+              </select>
+            </Field>
           </div>
           <div className="stack" style={{ gap: 8 }}>
             {([
@@ -276,6 +310,7 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
   const [status, setStatus] = useState("draft");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<number | null>(null);
+  const [preflight, setPreflight] = useState<WooPreflight[] | null>(null);
   const path = useMemo(() => `/products${buildQuery({ q: search.trim(), per_page: 25, sort: "updated_at", order: "desc" })}`, [search]);
   const products = useQuery<Product[]>(path);
 
@@ -301,14 +336,28 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
     }
     setBusy(true);
     setResult(null);
+    setPreflight(null);
     try {
-      const res = await api.post<{ queued: number }>("/woocommerce/publish", {
-        store_ids: [selectedStore],
+      const checks = await api.post<WooPreflight[]>("/woocommerce/preflight", {
+        store_id: selectedStore,
         product_ids: [...selected],
+      });
+      setPreflight(checks.data);
+      const ready = checks.data.filter((item) => item.ready).map((item) => item.product_id);
+      if (ready.length === 0) {
+        push("No selected product passed preflight. Fix the listed issues first.", "error");
+        return;
+      }
+      const res = await api.post<{ queued: number; skipped?: WooPreflight[] }>("/woocommerce/publish", {
+        store_ids: [selectedStore],
+        product_ids: ready,
         status,
       });
       setResult(res.data.queued);
-      push(`${res.data.queued} product(s) queued for publishing`, "success");
+      const skipped = res.data.skipped?.length ?? 0;
+      push(skipped > 0
+        ? `${res.data.queued} queued, ${skipped} skipped by preflight`
+        : `${res.data.queued} product(s) queued for publishing`, skipped > 0 ? "info" : "success");
       onQueued();
     } catch (err) {
       push(err instanceof ApiError ? err.message : "Could not queue publishing", "error");
@@ -343,6 +392,23 @@ function PublishPanel({ stores, onQueued }: { stores: WooStore[]; onQueued: () =
           </div>
         </div>
         {result !== null && <p className="small muted" style={{ marginTop: 8 }}>{result} job(s) queued. Progress appears under Sync activity.</p>}
+        {preflight && preflight.length > 0 && (
+          <div className="stack" style={{ gap: 6, marginTop: 12 }}>
+            {preflight.map((item) => (
+              <div key={item.product_id} className="row" style={{ gap: 8, alignItems: "flex-start", flexWrap: "wrap" }}>
+                <Badge tone={item.ready ? "success" : "danger"} dot>{item.ready ? "ready" : "blocked"}</Badge>
+                <strong className="small">{item.title || item.product_id}</strong>
+                {item.variable && <Badge tone="accent">{item.variant_count} variants</Badge>}
+                {(item.errors ?? []).map((issue) => (
+                  <span key={issue} className="small" style={{ color: "var(--danger)" }}>{issue}</span>
+                ))}
+                {(item.warnings ?? []).map((issue) => (
+                  <span key={issue} className="small muted">{issue}</span>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card padded={false}>
@@ -391,6 +457,27 @@ function MappingPanel({ stores }: { stores: WooStore[] }) {
   const [source, setSource] = useState("");
   const [remoteID, setRemoteID] = useState("");
   const [busy, setBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<WooSuggestion[]>([]);
+  const [suggesting, setSuggesting] = useState(false);
+
+  const suggest = async () => {
+    if (!source.trim()) {
+      push("Enter a source category first", "error");
+      return;
+    }
+    setSuggesting(true);
+    try {
+      const res = await api.get<WooSuggestion[]>(
+        `/woocommerce/stores/${selectedStore}/category-suggestions${buildQuery({ source_category: source.trim(), limit: 5 })}`,
+      );
+      setSuggestions(res.data);
+      if (res.data.length === 0) push("No close WooCommerce category found", "info");
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Could not load suggestions", "error");
+    } finally {
+      setSuggesting(false);
+    }
+  };
 
   const save = async () => {
     const category = categories.data?.find((c) => String(c.id) === remoteID);
@@ -447,7 +534,18 @@ function MappingPanel({ stores }: { stores: WooStore[] }) {
           </Field>
         </div>
         {categories.error && <ErrorState message={`Categories unavailable: ${categories.error.message}`} onRetry={categories.reload} />}
-        <div className="row" style={{ justifyContent: "flex-end", marginTop: 8 }}>
+        {suggestions.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+            <span className="muted small">Suggestions:</span>
+            {suggestions.map((s) => (
+              <Button key={s.id} size="sm" variant="ghost" onClick={() => setRemoteID(String(s.id))}>
+                {s.name} · {Math.round(s.score * 100)}%
+              </Button>
+            ))}
+          </div>
+        )}
+        <div className="row" style={{ justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
+          <Button variant="secondary" loading={suggesting} onClick={() => void suggest()}>Suggest category</Button>
           <Button variant="primary" loading={busy} onClick={() => void save()}>Save mapping</Button>
         </div>
       </Card>

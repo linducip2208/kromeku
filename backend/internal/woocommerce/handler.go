@@ -3,6 +3,7 @@ package woocommerce
 import (
 	"database/sql"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,9 +27,12 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/woocommerce/stores", h.listStores)
 	r.Get("/woocommerce/stores/{id}", h.getStore)
 	r.Get("/woocommerce/stores/{id}/categories", h.categories)
+	r.Get("/woocommerce/stores/{id}/category-suggestions", h.categorySuggestions)
 	r.Get("/woocommerce/stores/{id}/mappings", h.listMappings)
 	r.Get("/woocommerce/products", h.listProductMaps)
 	r.Get("/woocommerce/stats", h.stats)
+
+	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/preflight", h.preflight)
 
 	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores", h.createStore)
 	r.With(httpapi.RequireRole("admin")).Patch("/woocommerce/stores/{id}", h.updateStore)
@@ -128,6 +132,45 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.OK(w, r, categories, nil)
+}
+
+func (h *Handler) categorySuggestions(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	list, err := h.svc.SuggestCategories(r.Context(), p.TenantID, chi.URLParam(r, "id"),
+		q.Get("source_category"), q.Get("title"), limit)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, list, nil)
+}
+
+func (h *Handler) preflight(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		StoreID    string   `json:"store_id"`
+		ProductIDs []string `json:"product_ids"`
+	}
+	if err := httpx.DecodeJSON(w, r, &in, 64<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	if in.StoreID == "" || len(in.ProductIDs) == 0 {
+		httpx.Fail(w, r, apperr.InvalidField("product_ids", "select a store and at least one product"))
+		return
+	}
+	if len(in.ProductIDs) > 500 {
+		httpx.Fail(w, r, apperr.InvalidField("product_ids", "maximum 500 products per request"))
+		return
+	}
+	p := identity.Must(r.Context())
+	results, err := h.svc.Preflight(r.Context(), p.TenantID, in.StoreID, in.ProductIDs)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, results, nil)
 }
 
 func (h *Handler) listMappings(w http.ResponseWriter, r *http.Request) {
@@ -243,13 +286,13 @@ func (h *Handler) enqueue(w http.ResponseWriter, r *http.Request, action string)
 		return
 	}
 	p := identity.Must(r.Context())
-	queued, err := h.svc.EnqueuePublish(r.Context(), p.TenantID, in.StoreIDs, in.ProductIDs, in.Status)
+	queued, skipped, err := h.svc.EnqueuePublish(r.Context(), p.TenantID, in.StoreIDs, in.ProductIDs, in.Status)
 	if err != nil {
 		httpx.Fail(w, r, err)
 		return
 	}
 	audit.Write(r.Context(), h.db, r, action, "woocommerce_publish", "", map[string]any{
-		"stores": len(in.StoreIDs), "products": len(in.ProductIDs), "queued": queued,
+		"stores": len(in.StoreIDs), "products": len(in.ProductIDs), "queued": queued, "skipped": len(skipped),
 	})
-	httpx.Created(w, r, map[string]any{"queued": queued})
+	httpx.Created(w, r, map[string]any{"queued": queued, "skipped": skipped})
 }

@@ -91,7 +91,7 @@ Re-run the final verification block in `docs/TESTING.md` to reproduce.
 - [x] Listing collection, auto-scroll, multi-select, basic submit or URL queue
 - [x] Persistent queue with retry/backoff, pause/resume/cancel, duplicate window, history
 - [x] Auth, token revocation UI, connection/plan/credits display
-- [x] Typecheck, 23 tests, production build
+- [x] Typecheck, 29 tests, production build
 
 ### Dashboard
 - [x] Auth (login/register/invite), refresh, route guard

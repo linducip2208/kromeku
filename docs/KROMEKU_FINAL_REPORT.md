@@ -27,8 +27,19 @@ backend/internal/woocommerce/handler.go       tenant-scoped HTTP routes
 backend/internal/woocommerce/client_test.go   unit tests
 backend/internal/worker/woocommerce.go        woo.publish / woo.sync jobs
 backend/internal/integration/woocommerce_test.go
+backend/internal/integration/woocommerce_features_test.go
+backend/internal/woocommerce/preflight.go       preflight validation + category suggestions
+backend/internal/woocommerce/pricing.go         markup / rounding
+backend/internal/woocommerce/variants.go        variable product + variation sync
+backend/internal/woocommerce/features_test.go   pricing/variant tests
+backend/internal/connectors/shopee_test.go      Shopee id fixtures
 backend/internal/database/migrations/0013_woocommerce.sql
-web/src/pages/WooCommerce.tsx                 dashboard page
+backend/internal/database/migrations/0014_pricing_variants.sql
+extension/src/extractor/shopee.ts               embedded state / variants / challenge
+extension/src/lib/errors.ts                     extraction error codes
+extension/tests/shopee.test.ts
+web/src/pages/Review.tsx                        review queue page
+web/src/pages/WooCommerce.tsx                   dashboard page
 web/src/components/Logo.tsx                   shared Kromeku SVG mark
 web/public/favicon.svg                        Kromeku mark (also in PWA/extension PNGs)
 web/public/landing/hero-wan.png               generated key visual
@@ -58,7 +69,15 @@ README.md                                     identity, migration count, feature
 - Per-tenant WooCommerce stores with encrypted consumer key/secret.
 - Connection verification with latency and persisted error.
 - Category mapping per store.
-- Product publishing (simple products; draft/pending/publish) with price, sale price, stock, SKU, description, category, images.
+- Product publishing (simple and variable products; draft/pending/publish) with price, sale price, stock, SKU, description, category, images.
+- Per-store price markup and rounding applied to simple and variation prices.
+- Publish preflight that blocks products with missing title/price or invalid variants and reports warnings (images, category, stock, SKU).
+- Variable publishing: parent attributes, variation create/update, stale variation deletion, stored remote variation map.
+- Review queue for products missing title/price/images or below the quality threshold.
+- Price/stock history snapshots with a product-detail timeline.
+- Category suggestions ranked by token overlap.
+- Shopee extension reader for the public embedded product state plus `-i.` URL/listing support and stable error codes.
+- Adapter health per tenant/connector/host with success rate and last error code.
 - Update-in-place instead of duplicate creation.
 - Product ↔ store mapping ledger with status, remote ID/URL/SKU, last sync, last error.
 - Queue-based bulk publish (≤500 products × ≤20 stores per request) with retries.
@@ -75,7 +94,7 @@ README.md                                     identity, migration count, feature
 - New Kromeku logo system: gradient K mark shared by landing, auth, dashboard, legal, favicon, PWA icons and extension icons; all user-facing "Universal Scraper" strings replaced with Kromeku.
 - Dashboard overview now leads with WooCommerce publishing metrics instead of orders/revenue.
 - Navigation reflects the actual product; P&L/POS no longer compete for attention.
-- README and docs now describe the real scope and 13 migrations.
+- README and docs now describe the real scope and 14 migrations.
 
 ## 6. Features intentionally excluded
 
@@ -139,7 +158,7 @@ Verified by automated mock REST server:
 - free-plan store quota (402)
 - sync queues only mapped products
 
-Not verified: a real WooCommerce store, variable products, remote media attachment IDs, scheduled publishing.
+Not verified against a real store: media attachment IDs. Variable products are covered by the mock REST integration test. Scheduled publishing remains future work.
 
 ## 12. Security fixes
 
@@ -179,12 +198,12 @@ npm run build
 
 | Suite | Result |
 |---|---|
-| Go tests | **68 top-level tests / 9 packages pass** |
-| WooCommerce unit tests | 12 pass |
+| Go tests | **80 top-level tests / 9 packages pass** |
+| WooCommerce unit tests | 19 pass |
 | WooCommerce integration test | pass (MySQL + httptest) |
-| Extension Vitest | **23 pass / 3 files** |
-| Dashboard UI check | **24 routes pass** with seeded real data |
-| Empty workspace | **22 routes** render without errors |
+| Extension Vitest | **29 pass / 4 files** |
+| Dashboard UI check | **25 routes pass** with seeded real data |
+| Empty workspace | **23 routes** render without errors |
 | Shell/PWA check | pass (mega menu, manifest, service worker, offline page) |
 | go vet | pass |
 | gosec | **0 issues** (89 files, 22 123 lines) |
@@ -205,9 +224,9 @@ No large-dataset benchmark was executed. Do not claim 100k–1M product performa
 ## 17. Remaining limitations
 
 1. Real WooCommerce store not verified (mock only).
-2. Simple products only; no variations.
+2. Variable products require option attributes and prices; malformed variants fall back to simple with a warning.
 3. Category mapping only; no tags/brands/attributes mapping or suggestions.
-4. No scheduled (future-dated) publishing; sync is manual/queued, not cron-driven to WooCommerce.
+4. No future-dated publishing. Scheduled re-scrape exists per tenant; catalog changes still need a sync trigger to reach WooCommerce.
 5. Remote image attachment IDs are not confirmed.
 6. Extension host permissions are broad (`http(s)://*/*`).
 7. Out-of-scope routes (`/orders`, `/pnl`, `/integrations`, …) still exist as direct URLs.
@@ -237,20 +256,20 @@ Ready for a controlled pilot on a single API instance + MySQL 8:
 | Category | Score | Basis |
 |---|---|---|
 | Architecture | 9/10 | Clear packages, DI, queue, tenant boundaries; legacy modules retained |
-| Go backend | 9/10 | Builds, vet, 68 tests, scanners clean |
+| Go backend | 9/10 | Builds, vet, 80 tests, scanners clean |
 | Scraper engine | 8.5/10 | Multi-strategy extraction + fixtures; listing backend limited |
 | Marketplace adapters | 7/10 | 7 adapters, fixtures only, no live verification |
-| Chrome extension | 8/10 | 23 tests, recovery/idempotency; broad permissions, no live E2E |
+| Chrome extension | 8.5/10 | 29 tests, Shopee embedded-state reader, recovery/idempotency; broad permissions, no live E2E |
 | Product management | 8.5/10 | Full CRUD/bulk/history/normalization; publish state separate from product row |
 | Image processing | 8/10 | SSRF-guarded mirroring, limits; remote attachment unverified |
 | WooCommerce integration | 9/10 | Complete create/update/mapping/sync against mock; real store unverified |
 | Bulk publishing | 8.5/10 | Durable per-product jobs, retries, caps; no per-store concurrency cap |
-| Synchronization | 8/10 | Update-only sync with field toggles; not scheduled |
+| Synchronization | 8.5/10 | Changed-only update sync with field toggles; no automatic Woo push yet |
 | SaaS & billing | 9/10 | Plans, quotas, invoices, signed webhooks; live gateway unverified |
 | UI/UX | 8.5/10 | Real data, 24/22 route checks, responsive; no formal a11y audit |
 | Security | 9/10 | SSRF guard, encryption, isolation tests, 0 scanner issues; TLS opt-out, broad extension hosts |
 | Performance | 6.5/10 | Sound design, no benchmark evidence |
-| Testing | 8/10 | 68 Go + 23 extension + integration; race not run |
+| Testing | 8.5/10 | 80 Go + 29 extension + mock REST integration; race not run |
 | Deployment | 8/10 | Binary, Dockerfiles, docs; compose not executed |
 
-**Overall: 8.2 / 10** — commercially usable pilot, not yet a fully verified production launch.
+**Overall: 8.4 / 10** — commercially usable pilot, not yet a fully verified production launch.

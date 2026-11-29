@@ -141,7 +141,7 @@ func (s *Service) chooseConnector(ctx context.Context, tenantID, connectorKey, s
 // --------------------------------------------------------------- extraction --
 
 // ExtractPage fetches (when HTML is absent) and runs the selected connector.
-func (s *Service) ExtractPage(ctx context.Context, tenantID, sourceID, connectorKey, rawURL string, html []byte, contentType string) (*connectors.BuildResult, *domain.Normalized, error) {
+func (s *Service) ExtractPage(ctx context.Context, tenantID, sourceID, connectorKey, rawURL string, html []byte, contentType string) (build *connectors.BuildResult, norm *domain.Normalized, outErr error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Host == "" {
 		return nil, nil, apperr.InvalidField("url", "a valid URL is required")
@@ -149,6 +149,20 @@ func (s *Service) ExtractPage(ctx context.Context, tenantID, sourceID, connector
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return nil, nil, apperr.InvalidField("url", "only http and https URLs are supported")
 	}
+	healthConnector := strings.TrimSpace(connectorKey)
+	healthHost := u.Hostname()
+	defer func() {
+		if healthHost == "" {
+			return
+		}
+		connector := healthConnector
+		if connector == "" || connector == "auto" {
+			connector = "auto"
+		}
+		hctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		s.recordAdapterHealth(hctx, tenantID, connector, healthHost, outErr)
+	}()
 	chosen, cfg, key, err := s.chooseConnector(ctx, tenantID, connectorKey, sourceID)
 	if err != nil {
 		return nil, nil, err
@@ -189,6 +203,7 @@ func (s *Service) ExtractPage(ctx context.Context, tenantID, sourceID, connector
 	if chosen == nil {
 		return nil, nil, apperr.New(http.StatusUnprocessableEntity, "unsupported_site", "No connector can handle this page")
 	}
+	healthConnector = chosen.Key()
 	prod, err := chosen.Extract(ctx, in)
 	if err != nil {
 		if errors.Is(err, extract.ErrNoProductData) {

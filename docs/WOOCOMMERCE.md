@@ -21,6 +21,8 @@ Dashboard → **WooCommerce** → **Stores** → **Connect store**:
 | API version | `wc/v3` (default) or `wc/v2` |
 | Publish as | default status for new publishes: draft / pending / publish |
 | Sync fields | price, stock, description, images |
+| Markup % | applied to source price before publishing (e.g. 15 adds 15%) |
+| Round price to | optional rounding step (100, 1.000, 5.000, …) |
 | Verify TLS | disable only for self-signed certificates |
 
 Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and latency are recorded (`last_checked_at`, `last_error`).
@@ -34,14 +36,31 @@ Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and la
 **Publish** tab: select a store, search/select products, choose draft/pending/publish, then **Queue publish**.
 
 - Up to 500 products × 20 stores per request.
+- Every selection runs **preflight** first: title, price, images, category mapping and variant validity. Blocked products are not queued and the exact issues are shown.
+- Simple products carry price, sale price, stock, SKU, description, category and image URLs.
+- Products with two or more variants that have option attributes are published as a **variable product** with remote variations; the remote variation map is stored for later updates.
 - One `woo.publish` job per product/store pair.
 - The remote call is `POST /products` on first publish and `PUT /products/{id}` afterwards.
 - A success row is written to `woocommerce_product_map` only after WooCommerce returns a product ID.
 - Failures record the provider message and can be retried from **Sync activity**.
 
+## 5a. Preflight and variants
+
+`POST /api/v1/woocommerce/preflight` returns, per product:
+
+- `ready`, `variable`, `variant_count`
+- `errors` that block publishing: empty title, missing/zero price, variant without options or price
+- `warnings` that do not block: no images, unmapped category, unknown stock, empty SKU
+
+Variants are read from `product_variants`. If variants exist but have no option attributes, the product falls back to a simple product (with a warning) instead of producing an invalid WooCommerce variation. Removed variants are deleted from the store on the next publish.
+
+## 5b. Category suggestions
+
+`GET /api/v1/woocommerce/stores/{id}/category-suggestions?source_category=Kaos&title=...` ranks the store's categories by token overlap. The dashboard shows the top five; mapping is never assigned automatically.
+
 ## 5. Sync
 
-**Sync activity** → **Sync mapped products** queues `woo.sync` jobs for products that already have a remote ID. Sync never creates new remote products. Only fields enabled in the store's sync toggles are sent, so a price-only sync cannot overwrite the remote description.
+**Sync activity** → **Sync mapped products** queues `woo.sync` jobs for mapped products whose catalog row changed since the last successful sync (`products.updated_at > map.last_synced_at`). Sync never creates new remote products. Only fields enabled in the store's sync toggles are sent, so a price-only sync cannot overwrite the remote description. Invalid products are skipped instead of producing dead jobs.
 
 ## 6. API
 
@@ -54,9 +73,11 @@ Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and la
 | DELETE | `/api/v1/woocommerce/stores/{id}` | admin |
 | POST | `/api/v1/woocommerce/stores/{id}/test` | admin |
 | GET | `/api/v1/woocommerce/stores/{id}/categories` | member |
+| GET | `/api/v1/woocommerce/stores/{id}/category-suggestions` | member |
 | GET | `/api/v1/woocommerce/stores/{id}/mappings` | member |
 | POST | `/api/v1/woocommerce/stores/{id}/mappings` | admin |
 | DELETE | `/api/v1/woocommerce/stores/{id}/mappings/{mappingID}` | admin |
+| POST | `/api/v1/woocommerce/preflight` | admin |
 | POST | `/api/v1/woocommerce/publish` | admin |
 | POST | `/api/v1/woocommerce/sync` | admin |
 | GET | `/api/v1/woocommerce/products` | member |
@@ -68,9 +89,9 @@ Use **Test** to call `GET /wp-json/wc/v3/products?per_page=1`. The result and la
 
 ## 8. Known limitations
 
-- Simple products only; variable products/variations are not published.
+- Variable products are supported when variants have option attributes and prices; otherwise the product publishes as simple with a warning.
 - Brand/tag/attribute mapping is not implemented (category mapping only).
-- Scheduled future publishing is not implemented.
+- Scheduled future publishing is not implemented; updates are manual or driven by the tenant sync setting.
 - Images are sent as `images[].src` and let WooCommerce sideload them; remote media attachment IDs are not verified.
 - A real WooCommerce store is required for end-to-end verification; automated tests use a mock REST server.
 

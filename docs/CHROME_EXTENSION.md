@@ -97,7 +97,7 @@ Responses always use `{ ok: true, … }` or `{ ok: false, error, code? }`. No `e
 cd extension
 npm ci
 npm run build        # dist/
-npm run verify       # typecheck + 23 tests + build
+npm run verify       # typecheck + 29 tests + build
 ```
 
 `chrome://extensions` → Developer mode → **Load unpacked** → `extension/dist`.

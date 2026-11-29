@@ -18,7 +18,7 @@ The engineering score was already high. What was missing was the commercial shel
 
 | Check | Result |
 |---|---|
-| Go tests | 68 top-level tests / 9 packages pass (incl. WooCommerce unit + mock-REST integration) |
+| Go tests | 80 top-level tests / 9 packages pass (incl. WooCommerce unit + mock-REST integration) |
 | gosec | 0 issues |
 | govulncheck | 0 vulnerabilities in called code |
 | npm audit (`web`, `extension`, prod) | 0 vulnerabilities |
@@ -63,7 +63,7 @@ The engineering score was already high. What was missing was the commercial shel
 | `go test ./... -count=1` | pass, **50** test functions |
 | MySQL integration suite | pass, 15 tests (incl. legal config, recovery + verification) |
 | `go vet ./...`, `gofmt -l .` | clean |
-| Extension `tsc`, `vitest run`, `build` | pass, 23 tests, icons shipped |
+| Extension `tsc`, `vitest run`, `build` | pass, 29 tests, icons shipped |
 | Dashboard `tsc`, `lint`, `build` | pass, 0 errors (2 pre-existing fast-refresh warnings) |
 | Headless Chrome: recovery + legal + verification | pass |
 | Headless Chrome: empty workspace, 22 routes | pass |
