@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AreaChart, BarList, Donut } from "../components/charts";
 import { Badge, Button, Card, DataTable, EmptyState, Kpi, ProgressBar, Skeleton } from "../components/ui";
 import { fmtCompact, fmtMoney, qualityTone, statusTone, timeAgo } from "../lib/format";
-import type { Job, Overview as OverviewData, Product, UsageSummary } from "../lib/types";
+import type { Job, Overview as OverviewData, Product, UsageSummary, WooStats } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { useAuth } from "../context/AuthContext";
 import { Icon } from "../components/ui";
@@ -14,6 +14,7 @@ export function OverviewPage() {
   const products = useQuery<Product[]>("/products?per_page=5&sort=created_at&order=desc");
   const jobs = useQuery<Job[]>("/extraction-jobs?per_page=5");
   const usage = useQuery<{ usage: UsageSummary; credit_history: unknown[] }>("/usage");
+  const woo = useQuery<WooStats>("/woocommerce/stats");
 
   const data = overview.data;
   const daily = (data?.daily_added ?? []).map((d) => ({ label: d.date.slice(5), value: d.count }));
@@ -28,8 +29,8 @@ export function OverviewPage() {
           <span className="ov-eyebrow">Workspace overview</span>
           <h1>Good to see you, {tenant?.name ?? "there"}.</h1>
           <p>
-            Live operational snapshot from your catalog, extraction queue and commerce data — every number comes from
-            your tenant-scoped rows.
+            Live operational snapshot from your catalog, extraction queue and WooCommerce publishing — every number
+            comes from your tenant-scoped rows.
           </p>
           <div className="ov-hero-meta">
             <Badge tone={statusTone(entitlements?.status)} dot>
@@ -75,7 +76,7 @@ export function OverviewPage() {
         <Kpi label="Extractions (30d)" value={overview.loading ? <Skeleton width={60} height={24} /> : fmtCompact(data?.extractions_30d)} icon="jobs" tone="info" hint={data ? `${data.extraction_succeeded_30d} completed · ${data.extraction_failed_30d} failed` : undefined} />
         <Kpi label="Credits balance" value={usage.loading ? <Skeleton width={60} height={24} /> : fmtCompact(usage.data?.usage.credits_balance)} icon="billing" tone="success" hint={usage.data ? `${creditUsed} used this period` : undefined} />
         <Kpi label="Open jobs" value={overview.loading ? <Skeleton width={40} height={24} /> : fmtCompact(data?.open_jobs)} icon="connectors" tone={data && data.open_jobs > 0 ? "warning" : "neutral"} hint="Queued or running extraction work" />
-        <Kpi label="Revenue (30d)" value={overview.loading ? <Skeleton width={80} height={24} /> : fmtMoney(data?.revenue_30d ?? 0, "IDR")} icon="pnl" tone="success" hint={data ? `${data.orders_30d} orders recorded` : undefined} />
+        <Kpi label="Published" value={woo.loading ? <Skeleton width={60} height={24} /> : fmtCompact(woo.data?.published ?? 0)} icon="stores" tone="success" hint={woo.data ? `${woo.data.stores} stores · ${woo.data.failed} failed` : undefined} />
       </div>
 
       <div className="grid grid-side" style={{ marginBottom: 16 }}>
@@ -198,12 +199,15 @@ export function OverviewPage() {
             <Link className="btn btn-ghost btn-sm" to="/connectors">Browse connectors</Link>
           </div>
         </Card>
-        <Card title="Commerce health">
+        <Card title="WooCommerce publishing">
           <div className="kv-list">
-            <div className="kv"><span>Stores</span><strong>{data?.stores ?? "—"}</strong></div>
-            <div className="kv"><span>Orders (30d)</span><strong>{data?.orders_30d ?? "—"}</strong></div>
-            <div className="kv"><span>Revenue (30d)</span><strong>{fmtMoney(data?.revenue_30d ?? 0, "IDR")}</strong></div>
-            <div className="kv"><span>Low stock items</span><strong><Badge tone={(data?.low_stock_items ?? 0) > 0 ? "warning" : "success"}>{data?.low_stock_items ?? 0}</Badge></strong></div>
+            <div className="kv"><span>Connected stores</span><strong>{woo.data?.stores ?? "—"}</strong></div>
+            <div className="kv"><span>Published products</span><strong>{fmtCompact(woo.data?.published ?? 0)}</strong></div>
+            <div className="kv"><span>Failed publishes</span><strong><Badge tone={(woo.data?.failed ?? 0) > 0 ? "danger" : "success"}>{woo.data?.failed ?? 0}</Badge></strong></div>
+            <div className="kv"><span>Pending jobs</span><strong>{woo.data?.pending ?? 0}</strong></div>
+          </div>
+          <div style={{ marginTop: 12 }}>
+            <Link className="btn btn-ghost btn-sm" to="/woocommerce">Open WooCommerce</Link>
           </div>
         </Card>
       </div>

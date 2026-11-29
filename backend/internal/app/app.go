@@ -290,7 +290,7 @@ func (a *App) buildRouter() http.Handler {
 
 	r.Mount("/api/v1", api)
 	r.Get("/api/v1", func(w http.ResponseWriter, r *http.Request) {
-		httpx.OK(w, r, map[string]any{"name": "Universal Scraper API", "version": "v1",
+		httpx.OK(w, r, map[string]any{"name": "Kromeku API", "version": "v1",
 			"docs": "/docs/API_REFERENCE.md"}, nil)
 	})
 

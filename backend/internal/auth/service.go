@@ -207,7 +207,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, ua, ip string)
 			return err
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notifications (id, tenant_id, user_id, kind, title, body, level, created_at)
-			VALUES (?, ?, ?, 'welcome', 'Welcome to Universal Scraper', 'Your 14-day Pro trial is active. Install the Chrome extension to start extracting products.', 'success', ?)`,
+			VALUES (?, ?, ?, 'welcome', 'Welcome to Kromeku', 'Your 14-day Pro trial is active. Install the Chrome extension to start extracting products.', 'success', ?)`,
 			ids.New(), tenantID, userID, now); err != nil {
 			return err
 		}
@@ -577,7 +577,7 @@ func (s *Service) Invite(ctx context.Context, p *identity.Principal, in InviteIn
 		err := s.mailer.Send(sendCtx, mailer.Message{
 			To:      email,
 			Subject: "You are invited to " + tenantName,
-			Body:    "Hello,\n\nYou have been invited to " + tenantName + " on Universal Scraper as " + in.Role + ".\n\nAccept the invitation (valid for 7 days):\n" + acceptURL + "\n\nIf you were not expecting this invitation, ignore this email.\n",
+			Body:    "Hello,\n\nYou have been invited to " + tenantName + " on Kromeku as " + in.Role + ".\n\nAccept the invitation (valid for 7 days):\n" + acceptURL + "\n\nIf you were not expecting this invitation, ignore this email.\n",
 		})
 		if err != nil {
 			s.log.Warn("invitation email failed", "error", err, "tenant", p.TenantID)
@@ -819,7 +819,7 @@ func (s *Service) EnsureSystemTenant(ctx context.Context) (string, error) {
 	}
 	now := time.Now().UTC()
 	id = ids.New()
-	tenant := &Tenant{ID: id, Name: "Universal Scraper System", Slug: "system", Plan: "free",
+	tenant := &Tenant{ID: id, Name: "Kromeku System", Slug: "system", Plan: "free",
 		Status: "active", Currency: "IDR", Timezone: "UTC", OnboardingStep: "completed", CreatedAt: now, UpdatedAt: now}
 	err = runTx(ctx, s.db, func(tx *sql.Tx) error {
 		if err := s.repo.InsertTenant(ctx, tx, tenant); err != nil {

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api } from "../lib/api";
+import { LogoMark } from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 import { Button, Field, Icon } from "../components/ui";
 
@@ -9,7 +10,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="auth-shell">
       <aside className="auth-brand">
         <div className="auth-brand-top">
-          <span className="brand-mark">KM</span>
+          <span className="brand-mark"><LogoMark size={38} /></span>
           <div className="brand-copy">
             <strong style={{ color: "#f8fafc" }}>Kromeku</strong>
             <span style={{ color: "#7c8aa3" }}>Marketplace → WooCommerce</span>
@@ -36,7 +37,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
             </li>
             <li>
               <Icon name="check" size={15} />
-              <span>Products, inventory, orders and P&amp;L stay in a single auditable system.</span>
+              <span>Products, WooCommerce stores and publish history stay in one auditable system.</span>
             </li>
           </ul>
         </div>

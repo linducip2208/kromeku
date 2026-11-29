@@ -6,7 +6,7 @@ Copy these values into the Chrome Web Store developer dashboard. Assets in this 
 
 | Field | Value |
 |---|---|
-| Name (≤75 chars) | `Universal Scraper — Product Data Extractor` |
+| Name (≤75 chars) | `Kromeku — Product Data Extractor` |
 | Category | Productivity |
 | Language | English (add Indonesian as a second listing if desired) |
 | Homepage URL | `https://your-domain.example` |
@@ -16,17 +16,17 @@ Copy these values into the Chrome Web Store developer dashboard. Assets in this 
 ## Short description (≤132 chars)
 
 ```text
-Send public product data from the page you are viewing into your own Universal Scraper workspace.
+Send public product data from the page you are viewing into your own Kromeku workspace.
 ```
 
 ## Detailed description
 
 ```text
-Universal Scraper turns the product page you are already looking at into structured catalog data in your own workspace.
+Kromeku turns the product page you are already looking at into structured catalog data in your own workspace.
 
 HOW IT WORKS
 1. Open any product page in Chrome.
-2. Click the Universal Scraper icon and review the detected title, price, currency, SKU, images and variants.
+2. Click the Kromeku icon and review the detected title, price, currency, SKU, images and variants.
 3. Submit it to your workspace. The product is normalized, de-duplicated and stored under your account.
 
 WHAT YOU GET
@@ -43,7 +43,7 @@ WHAT IT DOES NOT DO
 • It does not sell or share your data with advertisers.
 
 REQUIREMENTS
-You need a Universal Scraper workspace (self-hosted or hosted by the operator of this extension) and an account on that workspace. The extension connects to the API endpoint you configure.
+You need a Kromeku workspace (self-hosted or hosted by the operator of this extension) and an account on that workspace. The extension connects to the API endpoint you configure.
 
 DATA HANDLING
 The extension sends the extracted product fields and your sign-in credentials to the API endpoint you configure. It stores your session token and pending queue in Chrome storage. No analytics or advertising SDKs are included. See the privacy policy for retention and deletion details.
@@ -52,7 +52,7 @@ The extension sends the extracted product fields and your sign-in credentials to
 ## Single purpose statement
 
 ```text
-Extract public product information from the page the user is viewing and submit it to the user's configured Universal Scraper workspace.
+Extract public product information from the page the user is viewing and submit it to the user's configured Kromeku workspace.
 ```
 
 ## Permission justification

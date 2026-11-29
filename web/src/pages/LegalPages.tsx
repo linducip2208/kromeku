@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { LogoMark } from "../components/Logo";
 
 const UPDATED = "29 November 2026";
 
@@ -60,7 +61,7 @@ function LegalShell({ title, subtitle, children }: { title: string; subtitle: st
     <div className="legal-shell">
       <header className="legal-head">
         <Link to="/login" className="legal-brand">
-          <span className="brand-mark">KM</span>
+          <span className="brand-mark"><LogoMark size={38} /></span>
           <strong>{legal.product_name}</strong>
         </Link>
         <nav className="legal-nav">

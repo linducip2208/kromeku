@@ -29,6 +29,8 @@ backend/internal/worker/woocommerce.go        woo.publish / woo.sync jobs
 backend/internal/integration/woocommerce_test.go
 backend/internal/database/migrations/0013_woocommerce.sql
 web/src/pages/WooCommerce.tsx                 dashboard page
+web/src/components/Logo.tsx                   shared Kromeku SVG mark
+web/public/favicon.svg                        Kromeku mark (also in PWA/extension PNGs)
 web/public/landing/hero-wan.png               generated key visual
 web/public/landing/security-wan.png
 web/public/landing/cta-wan.png
@@ -69,6 +71,9 @@ README.md                                     identity, migration count, feature
 ## 5. Features improved
 
 - Landing page now uses locally generated Wan key visuals with gradient fallback.
+- Landing page rebuilt around a six-stage business workflow, a supported-source strip, four grouped capability bands (extraction, catalog, WooCommerce, operations) and honest limits.
+- New Kromeku logo system: gradient K mark shared by landing, auth, dashboard, legal, favicon, PWA icons and extension icons; all user-facing "Universal Scraper" strings replaced with Kromeku.
+- Dashboard overview now leads with WooCommerce publishing metrics instead of orders/revenue.
 - Navigation reflects the actual product; P&L/POS no longer compete for attention.
 - README and docs now describe the real scope and 13 migrations.
 

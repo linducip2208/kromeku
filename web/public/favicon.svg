@@ -1,12 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Kromeku">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" role="img" aria-label="Kromeku">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1f2937" />
-      <stop offset="1" stop-color="#0b1220" />
+    <linearGradient id="k" x1="2" y1="2" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4f46e5"/>
+      <stop offset=".55" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#06b6d4"/>
     </linearGradient>
   </defs>
-  <rect width="128" height="128" rx="30" fill="url(#bg)" />
-  <path d="M30 77v25h68V77" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M64 26v34" stroke="#fff" stroke-width="9" stroke-linecap="round" />
-  <path d="M43 51 64 75l21-24Z" fill="#fff" />
+  <rect width="40" height="40" rx="11" fill="url(#k)"/>
+  <rect x=".6" y=".6" width="38.8" height="38.8" rx="10.4" fill="none" stroke="#fff" stroke-opacity=".16"/>
+  <path d="M13.6 10.8v18.4M27.6 10.8 16.6 20l11 9.2" fill="none" stroke="#fff" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="30.1" cy="9.9" r="1.9" fill="#a5f3fc"/>
 </svg>

@@ -25,7 +25,7 @@ func (s *Service) InvoicePDF(ctx context.Context, tenantID, invoiceID string) ([
 
 	pdf := fpdf.New("P", "mm", "A4", "")
 	pdf.SetTitle("Invoice "+inv.Number, true)
-	pdf.SetAuthor("Universal Scraper", true)
+	pdf.SetAuthor("Kromeku", true)
 	pdf.AddPage()
 	pageW, _ := pdf.GetPageSize()
 	right := pageW - 15
@@ -35,7 +35,7 @@ func (s *Service) InvoicePDF(ctx context.Context, tenantID, invoiceID string) ([
 	pdf.CellFormat(0, 10, "INVOICE", "", 1, "L", false, 0, "")
 	pdf.SetFont("Helvetica", "", 9)
 	pdf.SetTextColor(100, 116, 139)
-	pdf.CellFormat(0, 5, "Universal Scraper · Commerce Management", "", 1, "L", false, 0, "")
+	pdf.CellFormat(0, 5, "Kromeku · Marketplace to WooCommerce", "", 1, "L", false, 0, "")
 
 	pdf.SetY(18)
 	pdf.SetFont("Helvetica", "B", 11)
@@ -106,7 +106,7 @@ func (s *Service) InvoicePDF(ctx context.Context, tenantID, invoiceID string) ([
 	pdf.Ln(10)
 	pdf.SetFont("Helvetica", "", 8)
 	pdf.SetTextColor(100, 116, 139)
-	pdf.MultiCell(0, 4.5, latin("This invoice was generated from the Universal Scraper billing ledger. "+
+	pdf.MultiCell(0, 4.5, latin("This invoice was generated from the Kromeku billing ledger. "+
 		"Paid status is recorded only after a signature-verified payment webhook or an audited manual verification."), "", "L", false)
 	if inv.PaidAt != nil {
 		pdf.CellFormat(0, 5, latin("Paid at "+inv.PaidAt.UTC().Format("02 Jan 2006 15:04 UTC")), "", 1, "L", false, 0, "")

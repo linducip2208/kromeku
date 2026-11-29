@@ -53,7 +53,7 @@ func (s *Service) SetupTwoFactor(ctx context.Context, u *User) (string, string, 
 	if _, err := s.db.ExecContext(ctx, `UPDATE users SET totp_secret=?, totp_enabled=0, updated_at=UTC_TIMESTAMP(3) WHERE id=?`, encrypted, u.ID); err != nil {
 		return "", "", err
 	}
-	return secret, security.OTPAuthURL("Universal Scraper", u.Email, secret), nil
+	return secret, security.OTPAuthURL("Kromeku", u.Email, secret), nil
 }
 
 // EnableTwoFactor verifies the pending secret and returns recovery codes once.

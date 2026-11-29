@@ -95,10 +95,10 @@ func (s *Service) ForgotPassword(ctx context.Context, in ForgotPasswordInput, ip
 	}
 	link := s.resetLink(tok)
 	body := "Hello " + u.Name + ",\n\n" +
-		"We received a request to reset the password for your Universal Scraper account.\n\n" +
+		"We received a request to reset the password for your Kromeku account.\n\n" +
 		"Reset it here (valid for 30 minutes, single use):\n" + link + "\n\n" +
 		"If you did not request this, you can ignore this email. Your password stays unchanged.\n"
-	result.EmailSent = s.sendMail(ctx, u.Email, "Reset your Universal Scraper password", body)
+	result.EmailSent = s.sendMail(ctx, u.Email, "Reset your Kromeku password", body)
 	result.Link = link
 	return result, nil
 }
@@ -173,10 +173,10 @@ func (s *Service) SendVerification(ctx context.Context, u *User) (*RecoveryResul
 	}
 	link := s.verifyLink(tok)
 	body := "Hello " + u.Name + ",\n\n" +
-		"Confirm this email address to finish setting up your Universal Scraper account.\n\n" +
+		"Confirm this email address to finish setting up your Kromeku account.\n\n" +
 		"Verify it here (valid for 48 hours):\n" + link + "\n\n" +
 		"If you did not create this account, ignore this email.\n"
-	result.EmailSent = s.sendMail(ctx, u.Email, "Verify your Universal Scraper email", body)
+	result.EmailSent = s.sendMail(ctx, u.Email, "Verify your Kromeku email", body)
 	result.Link = link
 	return result, nil
 }

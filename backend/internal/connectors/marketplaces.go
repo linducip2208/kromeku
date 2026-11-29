@@ -52,7 +52,7 @@ func (Shopee) Extract(ctx context.Context, in Input) (*domain.Product, error) {
 		}
 		for _, marker := range shopeeChallenge {
 			if strings.Contains(text, marker) {
-				return nil, errors.New("Shopee returned an anti-bot challenge. Universal Scraper does not bypass bot protection; use the Chrome extension while browsing normally")
+				return nil, errors.New("Shopee returned an anti-bot challenge. Kromeku does not bypass bot protection; use the Chrome extension while browsing normally")
 			}
 		}
 		return nil, ErrSiteRequiresBrowser

@@ -442,7 +442,7 @@ func (h *Handler) setup2FA(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, r, err)
 		return
 	}
-	httpx.OK(w, r, map[string]any{"secret": secret, "otpauth_url": otpauth, "issuer": "Universal Scraper"}, nil)
+	httpx.OK(w, r, map[string]any{"secret": secret, "otpauth_url": otpauth, "issuer": "Kromeku"}, nil)
 }
 
 func (h *Handler) enable2FA(w http.ResponseWriter, r *http.Request) {

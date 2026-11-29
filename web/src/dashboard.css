@@ -967,3 +967,8 @@ body {
     transition: none !important;
   }
 }
+
+/* Logo tile is rendered by the LogoMark SVG. */
+.brand-mark { background: none; box-shadow: none; }
+.brand-mark svg { display: block; }
+

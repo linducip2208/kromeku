@@ -14,6 +14,28 @@
 
 The engineering score was already high. What was missing was the commercial shell: license, legal pages, account recovery, store assets and deploy artifacts.
 
+## 1a. Re-audit 2026-11-29 (after WooCommerce publishing)
+
+| Check | Result |
+|---|---|
+| Go tests | 68 top-level tests / 9 packages pass (incl. WooCommerce unit + mock-REST integration) |
+| gosec | 0 issues |
+| govulncheck | 0 vulnerabilities in called code |
+| npm audit (`web`, `extension`, prod) | 0 vulnerabilities |
+| Secret scan (tracked files) | no keys, private keys or live tokens found; only `*.env.example` |
+| Production config guards | JWT ≥32 bytes, HTTPS `PUBLIC_URL`, no wildcard CORS, dev credentials forced off |
+| Password storage | bcrypt cost 12 |
+| Refresh/reset tokens | SHA-256 at rest; reset revokes sessions and extension tokens |
+| Response headers | CSP, HSTS, `nosniff`, `DENY` framing, referrer policy |
+| Payment webhooks | HMAC/Midtrans signature verified with constant-time compare |
+| WooCommerce credentials | AES-GCM encrypted; never returned by the API; SSRF-guarded client |
+| Repository visibility | **public (HTTP 200)** — still blocks source-code exclusivity |
+
+**Security score: 8.6/10.** Strong application security for a pilot. Medium findings: extension host permissions are `http(s)://*/*`; WooCommerce TLS verification can be disabled per store; no race-detector run on the current host (no C compiler); live WooCommerce/payment stores not verified.
+
+**Commercial score: 78/100.** The product now has a coherent marketplace → WooCommerce story, a working publisher, tests, docs and branded UI. Remaining blockers for a full-price sale: public repository, real-store proof, Chrome Web Store listing, live payment verification, and enterprise items (variable products, scheduled sync, scale benchmark).
+
+
 ## 2. What was closed in this pass
 
 | Gap | Change | Evidence |

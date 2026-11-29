@@ -5,6 +5,7 @@ import { fmtDate, timeAgo } from "../lib/format";
 import type { NotificationItem } from "../lib/types";
 import { useAuth } from "../context/AuthContext";
 import { Badge, Button, Icon } from "./ui";
+import { LogoMark } from "./Logo";
 
 interface MenuItem {
   to: string;
@@ -285,7 +286,7 @@ export function Layout() {
           </button>
 
           <Link to="/overview" className="topbar-brand" aria-label="Kromeku dashboard">
-            <span className="brand-mark">KM</span>
+            <span className="brand-mark"><LogoMark size={38} /></span>
             <span className="brand-text">
               <span className="brand-name">Kromeku</span>
               <span className="brand-sub">{tenant?.name ?? "Workspace"}</span>

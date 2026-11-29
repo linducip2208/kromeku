@@ -1,28 +1,152 @@
 import { Link, Navigate } from "react-router-dom";
 import { Icon } from "../components/ui";
+import { LogoMark } from "../components/Logo";
 import { useAuth } from "../context/AuthContext";
 import "../landing.css";
 
-const FEATURES = [
-  { icon: "extension", title: "Extract from any store", text: "Chrome extension plus seven connectors read JSON-LD, Open Graph, microdata and embedded state." },
-  { icon: "products", title: "One product schema", text: "Canonical URLs, money parsing, variants, attributes and a quality score on every row." },
-  { icon: "jobs", title: "Durable extraction jobs", text: "A MySQL queue with backoff, dead letters, tenant concurrency and pause/resume." },
-  { icon: "stores", title: "Publish to WooCommerce", text: "Official wc/v3 REST API. Create once, update in place, verify every response before marking success." },
-  { icon: "connectors", title: "Many stores, one catalog", text: "Queue products to one or every store, with per-store category mapping and sync field toggles." },
-  { icon: "api", title: "Scoped API access", text: "Hashed, expiring keys with method-aware scopes and per-plan rate limits." },
+const SOURCES = [
+  "Shopee",
+  "Tokopedia",
+  "Shopify",
+  "WooCommerce",
+  "WordPress",
+  "Generic product pages",
+  "Custom selectors",
 ];
 
-const STEPS = [
-  { n: "01", title: "Extract", text: "Open a product page with the extension, queue a batch, or point a connector at a marketplace." },
-  { n: "02", title: "Normalize", text: "Deduplicate by URL, SKU and external ID; keep change history and quality flags." },
-  { n: "03", title: "Publish", text: "Map categories, queue a bulk publish and retry failures. Every remote ID is recorded per store." },
+const FLOW = [
+  {
+    n: "01",
+    title: "Connect a source",
+    actor: "Operator",
+    text: "Register a marketplace, a storefront or custom CSS selectors — or simply open a product page with the extension.",
+    tags: ["7 adapters", "custom rules"],
+  },
+  {
+    n: "02",
+    title: "Capture product data",
+    actor: "Extension + API",
+    text: "Read rendered DOM, JSON-LD, Open Graph, microdata and embedded product JSON from public pages.",
+    tags: ["detail + listing", "batch + multi-select"],
+  },
+  {
+    n: "03",
+    title: "Normalize & dedupe",
+    actor: "Kromeku",
+    text: "Canonical URL, money and currency parsing, SKU and variant cleanup. Duplicates are caught by URL, external ID or SKU.",
+    tags: ["quality score", "change history"],
+  },
+  {
+    n: "04",
+    title: "Review & map",
+    actor: "Operator",
+    text: "Edit price, stock, images and description, then map each source category to a WooCommerce category per store.",
+    tags: ["bulk edit", "per-store mapping"],
+  },
+  {
+    n: "05",
+    title: "Publish",
+    actor: "Queue + wc/v3",
+    text: "One job per product and store creates a simple product through the official REST API, as draft, pending or published.",
+    tags: ["draft / publish", "create once"],
+  },
+  {
+    n: "06",
+    title: "Sync & retry",
+    actor: "Kromeku",
+    text: "Remote product IDs are stored per store. Later runs update in place; failures keep the API message and can be retried.",
+    tags: ["update in place", "retry with backoff"],
+  },
+];
+
+const FEATURE_GROUPS = [
+  {
+    key: "extract",
+    icon: "extension",
+    title: "Extraction",
+    lead: "Get public product data out of the page without brittle copy-paste.",
+    items: [
+      {
+        title: "Chrome MV3 extension",
+        text: "Detects product and listing pages, multi-selects items, auto-scrolls with a limit, and keeps its queue across service-worker restarts.",
+      },
+      {
+        title: "7 bundled adapters + custom rules",
+        text: "Shopee, Tokopedia, Shopify, WooCommerce, WordPress, generic pages, and tenant-defined CSS selectors.",
+      },
+      {
+        title: "Multiple extraction methods",
+        text: "JSON-LD, Open Graph, microdata, embedded product state and DOM heuristics, with a quality score on every result.",
+      },
+    ],
+  },
+  {
+    key: "catalog",
+    icon: "products",
+    title: "Catalog",
+    lead: "One schema, so the same product can go to several stores later.",
+    items: [
+      {
+        title: "Normalized product schema",
+        text: "Title, description, price, currency, discount, stock, SKU, variants, attributes, images, seller and shipping fields.",
+      },
+      {
+        title: "Duplicate control",
+        text: "URL hash, source external ID and SKU checks, scoped per tenant. The same source product can still exist in another tenant.",
+      },
+      {
+        title: "Editable catalog",
+        text: "Search, filter, bulk edit, archive and history. Missing fields stay empty — the platform never invents product data.",
+      },
+    ],
+  },
+  {
+    key: "woocommerce",
+    icon: "stores",
+    title: "WooCommerce",
+    lead: "Publishing is verified against the store, not assumed from a green button.",
+    items: [
+      {
+        title: "Multiple stores per tenant",
+        text: "Each store has its own encrypted REST credentials, default status and sync toggles for price, stock, description and images.",
+      },
+      {
+        title: "Verified create and update",
+        text: "First publish creates the product; later publishes update it in place. A mapping is written only after WooCommerce returns a product ID.",
+      },
+      {
+        title: "Category mapping and sync",
+        text: "Map source categories per store, sync mapped products only, and keep every failed publish with its provider error for retry.",
+      },
+    ],
+  },
+  {
+    key: "operations",
+    icon: "jobs",
+    title: "Operations",
+    lead: "The boring parts that decide whether a catalog operation survives a bad day.",
+    items: [
+      {
+        title: "Durable queue",
+        text: "MySQL-backed jobs with bounded workers, backoff, dead letters, cancellation and recovery after a restart.",
+      },
+      {
+        title: "Tenant isolation and secrets",
+        text: "Every query is scoped to the authenticated tenant. Store credentials and tokens are encrypted at rest.",
+      },
+      {
+        title: "Plans, quotas and API access",
+        text: "Server-enforced product, job, source, seat and store limits, scoped API keys and an audit trail.",
+      },
+    ],
+  },
 ];
 
 const SECURITY = [
   { icon: "platform", title: "Tenant isolation", text: "Every query is scoped to the tenant from the authenticated principal." },
   { icon: "users", title: "Roles and scopes", text: "Owner, admin, manager, analyst and viewer; API keys never outrank their user." },
   { icon: "settings", title: "2FA and recovery", text: "TOTP, single-use recovery codes and hashed reset tokens." },
-  { icon: "history", title: "Audit trail", text: "Logins, billing, catalog and admin actions are written to an audit log." },
+  { icon: "history", title: "Audit trail", text: "Logins, billing, catalog and publishing actions are written to an audit log." },
 ];
 
 const PLANS = [
@@ -33,10 +157,10 @@ const PLANS = [
 ];
 
 const FAQ = [
+  { q: "Which sources can be scraped?", a: "Bundled adapters cover Shopee, Tokopedia, Shopify, WooCommerce and WordPress stores, plus generic public product pages and tenant-defined CSS selectors. JavaScript-heavy pages should be captured with the Chrome extension, which reads the rendered page." },
   { q: "Does it scrape private data?", a: "No. It reads public product pages you choose to open. It does not bypass logins, paywalls, CAPTCHAs or anti-bot systems." },
   { q: "How does WooCommerce publishing work?", a: "You connect a store with its REST API key. Kromeku creates simple products through wc/v3, updates mapped products in place, and records failures for retry. Success is only shown after WooCommerce returns a product ID." },
   { q: "Can I publish to more than one store?", a: "Yes. Each tenant can connect multiple WooCommerce stores (plan limits apply), map categories per store and queue the same product to several stores." },
-  { q: "Do I need the Chrome extension?", a: "Only for stores that render products in the browser. Server-rendered stores work through backend connectors." },
   { q: "Can I self-host?", a: "Yes. The backend is Go with MySQL, shipped as a single binary plus a static dashboard." },
   { q: "What happens when the trial ends?", a: "The workspace moves to the Free plan unless you choose a paid plan. Data is not deleted." },
 ];
@@ -50,15 +174,15 @@ export function LandingPage() {
     <div className="lp">
       <header className="lp-header">
         <div className="lp-wrap lp-header-inner">
-          <Link to="/" className="lp-brand">
-            <span className="lp-brand-mark">KM</span>
+          <Link to="/" className="lp-brand" aria-label="Kromeku home">
+            <LogoMark size={40} />
             <span>
               <strong>Kromeku</strong>
               <small>Marketplace → WooCommerce</small>
             </span>
           </Link>
           <nav className="lp-nav" aria-label="Main">
-            <a href="#pipeline">Product</a>
+            <a href="#pipeline">Workflow</a>
             <a href="#features">Features</a>
             <a href="#security">Security</a>
             <a href="#pricing">Pricing</a>
@@ -134,34 +258,49 @@ export function LandingPage() {
           </div>
         </section>
 
-        <section className="lp-strip">
-          <div className="lp-wrap lp-strip-grid">
-            {[
-              ["Go API", "single binary"],
-              ["MySQL 8", "durable queue"],
-              ["Manifest V3", "browser extension"],
-              ["WooCommerce", "wc/v3 REST"],
-            ].map(([title, sub]) => (
-              <div key={title}><strong>{title}</strong><span>{sub}</span></div>
-            ))}
+        <section className="lp-sources" aria-label="Supported sources">
+          <div className="lp-wrap lp-sources-inner">
+            <span className="lp-sources-label">Reads public pages from</span>
+            <div className="lp-source-chips">
+              {SOURCES.map((source) => <span key={source}>{source}</span>)}
+            </div>
+            <span className="lp-sources-publish">
+              <Icon name="arrow" size={14} /> publishes through <strong>wc/v3</strong>
+            </span>
           </div>
         </section>
 
         <section className="lp-section" id="pipeline">
           <div className="lp-wrap">
             <div className="lp-section-head">
-              <span className="lp-eyebrow">One pipeline</span>
-              <h2>From a product URL to a WooCommerce store.</h2>
-              <p>Each step is a real record in MySQL, not a demo animation.</p>
+              <span className="lp-eyebrow">Business workflow</span>
+              <h2>From a product URL to a verified WooCommerce product.</h2>
+              <p>
+                Six stages, one tenant-scoped record. Extraction, review and publishing are separate on purpose, so a bad
+                page never reaches a live store unchecked.
+              </p>
             </div>
-            <div className="lp-steps">
-              {STEPS.map((step) => (
-                <article key={step.n} className="lp-step">
-                  <span className="lp-step-n">{step.n}</span>
+            <div className="lp-flow">
+              {FLOW.map((step) => (
+                <article key={step.n} className="lp-flow-card">
+                  <div className="lp-flow-top">
+                    <span className="lp-flow-n">{step.n}</span>
+                    <span className="lp-flow-actor">{step.actor}</span>
+                  </div>
                   <h3>{step.title}</h3>
                   <p>{step.text}</p>
+                  <div className="lp-flow-tags">
+                    {step.tags.map((tag) => <span key={tag}>{tag}</span>)}
+                  </div>
                 </article>
               ))}
+            </div>
+            <div className="lp-flow-note">
+              <Icon name="check" size={15} />
+              <span>
+                A publish is marked successful only after WooCommerce returns a product ID. Failures stay visible with the
+                provider message and can be retried from the activity view.
+              </span>
             </div>
           </div>
         </section>
@@ -169,17 +308,30 @@ export function LandingPage() {
         <section className="lp-section lp-section-tint" id="features">
           <div className="lp-wrap">
             <div className="lp-section-head">
-              <span className="lp-eyebrow">Features</span>
-              <h2>Built for catalog operators, not for demos.</h2>
-              <p>Everything below runs against the same tenant-scoped database.</p>
+              <span className="lp-eyebrow">Capabilities</span>
+              <h2>The whole path, not just a scraper.</h2>
+              <p>
+                Four layers: capture, catalog, WooCommerce publishing and the operations that keep jobs, secrets and
+                quotas under control.
+              </p>
             </div>
-            <div className="lp-features">
-              {FEATURES.map((feature) => (
-                <article key={feature.title} className="lp-feature">
-                  <span className="lp-feature-icon"><Icon name={feature.icon} size={19} /></span>
-                  <h3>{feature.title}</h3>
-                  <p>{feature.text}</p>
-                </article>
+            <div className="lp-feature-bands">
+              {FEATURE_GROUPS.map((group) => (
+                <div key={group.key} className="lp-feature-band">
+                  <div className="lp-feature-band-head">
+                    <span className="lp-feature-band-icon"><Icon name={group.icon} size={18} /></span>
+                    <h3>{group.title}</h3>
+                    <p>{group.lead}</p>
+                  </div>
+                  <div className="lp-feature-list">
+                    {group.items.map((item) => (
+                      <article key={item.title} className="lp-feature">
+                        <h4>{item.title}</h4>
+                        <p>{item.text}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
@@ -267,15 +419,15 @@ export function LandingPage() {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-grid">
           <div>
-            <Link to="/" className="lp-brand">
-              <span className="lp-brand-mark">KM</span>
+            <Link to="/" className="lp-brand" aria-label="Kromeku home">
+              <LogoMark size={40} />
               <span><strong>Kromeku</strong><small>Marketplace → WooCommerce</small></span>
             </Link>
             <p>Public product data into an auditable WooCommerce catalog.</p>
           </div>
           <div>
             <h4>Product</h4>
-            <a href="#pipeline">Pipeline</a>
+            <a href="#pipeline">Workflow</a>
             <a href="#features">Features</a>
             <a href="#pricing">Pricing</a>
           </div>
