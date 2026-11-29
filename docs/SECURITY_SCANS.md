@@ -16,6 +16,8 @@
 | Secret scanning | repository search for keys/tokens | no committed secrets; `.env` files ignored |
 | SMTP end-to-end | `go test ./internal/mail` | fake SMTP server accepts the message; headers/body correct; CRLF injection rejected |
 | Legal config | `web/scripts/legal-config-check.mjs` | entity, contact and retention from env render on `/terms` and `/privacy` |
+| PWA manifest MIME | `GET /manifest.webmanifest` | **fixed**: served as `text/plain`; now `application/manifest+json` |
+| Download endpoint auth | manual matrix | no session 401, dashboard user 200, API key 403, extension token 403 |
 | Shared rate limiter | `go test ./internal/integration -run TestSharedRateLimiter` | two limiter instances share the counter; 12 concurrent calls allow exactly the limit |
 | Backup/restore drill | `scripts/backup-restore-drill.ps1` | pass (see `docs/BACKUP_RESTORE.md`) |
 

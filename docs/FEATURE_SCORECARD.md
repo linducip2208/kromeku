@@ -78,7 +78,7 @@
 
 | Check | Result |
 |---|---|
-| `go test ./... -count=1` | pass, 55 test functions |
+| `go test ./... -count=1` | pass, 57 test functions |
 | MySQL integration suite | pass, 15 tests (isolation, quotas, billing, queue, RBAC, 2FA, PDF, shipping, recovery) |
 | `go vet ./...`, `gofmt -l .` | clean |
 | `govulncheck ./...` | 0 vulnerabilities affecting called code |

@@ -11,7 +11,7 @@ go test ./... -count=1
 
 - Unit tests: `catalog`, `security`, `extract`, `connectors`, `payments`.
 - Integration tests: `internal/integration` (needs MySQL; skipped if unavailable).
-- 55 test functions total.
+- 57 test functions total.
 
 Integration harness:
 
@@ -195,7 +195,7 @@ The integration job needs a MySQL 8 service (or a CI service container) and shou
 
 | Suite | Result |
 |---|---|
-| `go test ./... -count=1` | pass (55 functions) |
+| `go test ./... -count=1` | pass (57 functions) |
 | `go vet ./...` | pass |
 | `gofmt -l .` | clean |
 | `govulncheck ./...` | 0 affecting called code |

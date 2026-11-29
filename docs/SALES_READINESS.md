@@ -8,7 +8,7 @@
 | Offer | Ready? | Conditions |
 |---|---|---|
 | Paid pilot / direct B2B contract (invoice, manual onboarding) | **Yes** | Sign the license, use the provided Terms/Privacy as a reviewed draft, deliver onboarding manually |
-| Selling the source code / white-label package | **Yes, with a written agreement** | `LICENSE` is now present; the buyer needs a handover session and their own infrastructure |
+| Selling the source code / white-label package | **No while the repository is public** | Make the repository private first; the `LICENSE` already reserves all rights |
 | Public self-serve SaaS with card checkout | **Not yet** | Payment sandbox not verified with live credentials, no automated dunning/refunds, Chrome Web Store listing not published |
 | Chrome Web Store distribution | **Prepared, not submitted** | Icons and privacy policy exist; the store listing, screenshots and permission justification still need to be submitted and reviewed |
 
@@ -65,6 +65,7 @@ These are **not** code defects; they are external or operational and are marked 
 5. **Production restore** — the MySQL drill passed on a copy, but no restore was performed on the production VPS, and the storage archive was not drilled.
 6. **Independent penetration test** — not performed.
 7. **Multi-instance throttling** — login/reset brute-force counters are shared via MySQL; general API quotas still need a shared gateway limiter.
+8. **Public source repository** — the code is currently public. That is acceptable for a hosted SaaS but blocks selling source-code exclusivity. Make the repository private (or split a public extension-only repo) before offering the source.
 
 ## 5. Go-live checklist
 

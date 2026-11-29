@@ -82,7 +82,7 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (55 functions), **race detector 0 data races**, **gosec 0 open issues**, extension 23 tests pass, dashboard 23 seeded + 22 empty-workspace routes pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, API smoke 33/33, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean.
+Latest results: Go tests pass (57 functions), **race detector 0 data races**, **gosec 0 open issues**, extension 23 tests pass, dashboard 23 seeded + 22 empty-workspace routes pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, API smoke 33/33, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 

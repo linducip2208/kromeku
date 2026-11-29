@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,6 +27,10 @@ func main() {
 }
 
 func run() error {
+	// Go's MIME table does not know .webmanifest; without this the PWA manifest
+	// is served as text/plain and browsers may ignore it.
+	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
+
 	cfg, err := config.Load()
 	if err != nil {
 		return err
