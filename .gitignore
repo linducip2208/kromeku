@@ -34,3 +34,6 @@ Thumbs.db
 *.swp
 # Build caches
 *.tsbuildinfo
+
+# Test screenshots
+web/mega-*.png
