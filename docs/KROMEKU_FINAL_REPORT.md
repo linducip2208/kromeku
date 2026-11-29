@@ -207,6 +207,7 @@ npm run build
 | Shell/PWA check | pass (mega menu, manifest, service worker, offline page) |
 | go vet | pass |
 | gosec | **0 issues** (89 files, 22 123 lines) |
+| Race detector | **pass, 0 data races** (GCC 16.2, w64devkit) |
 | govulncheck | **0 vulnerabilities in called code** |
 | lint | 0 errors (2 fast-refresh warnings) |
 
@@ -231,7 +232,7 @@ No large-dataset benchmark was executed. Do not claim 100k–1M product performa
 6. Extension host permissions are broad (`http(s)://*/*`).
 7. Out-of-scope routes (`/orders`, `/pnl`, `/integrations`, …) still exist as direct URLs.
 8. No performance benchmark at scale.
-9. Race detector not run on this host (no `gcc` available).
+9. Race detector now runs on this host (GCC 16.2 / w64devkit) and passes with 0 data races.
 
 ## 18. External integrations not verified
 
@@ -269,7 +270,7 @@ Ready for a controlled pilot on a single API instance + MySQL 8:
 | UI/UX | 8.5/10 | Real data, 24/22 route checks, responsive; no formal a11y audit |
 | Security | 9/10 | SSRF guard, encryption, isolation tests, 0 scanner issues; TLS opt-out, broad extension hosts |
 | Performance | 6.5/10 | Sound design, no benchmark evidence |
-| Testing | 8.5/10 | 80 Go + 29 extension + mock REST integration; race not run |
+| Testing | 9/10 | 80 Go + 29 extension + mock REST integration + race detector (0 races) |
 | Deployment | 8/10 | Binary, Dockerfiles, docs; compose not executed |
 
-**Overall: 8.4 / 10** — commercially usable pilot, not yet a fully verified production launch.
+**Overall: 8.5 / 10** — commercially usable pilot, not yet a fully verified production launch.

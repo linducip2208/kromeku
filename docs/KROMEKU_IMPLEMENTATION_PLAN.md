@@ -57,5 +57,5 @@ Status is updated as work lands. All phases below were executed in this session 
 4. Scheduled (future-dated) publishing and cron-driven remote sync.
 5. Move extension host permissions to optional runtime grants.
 6. Benchmark 100k/1M product datasets and record results.
-7. Run the race detector on a host with a C compiler.
+7. ~~Run the race detector on a host with a C compiler.~~ Done: GCC 16.2 (w64devkit), 0 races.
 8. Execute Docker compose and backup/restore on a clean Linux host.

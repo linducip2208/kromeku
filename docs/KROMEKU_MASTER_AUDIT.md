@@ -82,4 +82,4 @@ Removed from navigation, kept for data compatibility and direct URLs: `/orders`,
 - `npm run build` (web) — pass; `tsc --noEmit` — pass; lint 0 errors (2 fast-refresh warnings)
 - extension: `tsc --noEmit` pass, 23 Vitest tests pass, build pass
 - WooCommerce integration test against a mock REST server — pass (create, update, category map, sync, quota, tenant isolation)
-- Race detector — not executable on this host (no `gcc`); see `docs/KROMEKU_FINAL_REPORT.md` limitations.
+- Race detector — **pass, 0 data races** with GCC 16.2 (w64devkit).

@@ -72,7 +72,7 @@ cd backend
 gofmt -l . && go vet ./... && go test ./... -count=1
 go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 go run github.com/securego/gosec/v2/cmd/gosec@latest -quiet ./...
-$env:CGO_ENABLED=1; go test -race ./internal/... -count=1   # needs a C compiler (see docs/TESTING.md)
+$env:CGO_ENABLED=1; go test -race ./internal/... -count=1   # or ./scripts/race.ps1 (see docs/TESTING.md)
 
 cd ../web && npm run lint && npx tsc --noEmit && npm run build
 cd ../extension && npx tsc --noEmit && npm test && npm run build
@@ -86,7 +86,7 @@ node scripts/recovery-check.mjs
 cd .. && ./scripts/backup-restore-drill.ps1 -Database universal_scraper
 ```
 
-Latest results: Go tests pass (**80 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **25 seeded + 23 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector was not run in this environment (no C compiler); CI should run it.
+Latest results: Go tests pass (**80 top-level tests / 9 packages**), **gosec 0 open issues**, extension **29 tests** pass, dashboard **25 seeded + 23 empty-workspace routes** pass in headless Chrome, mega-menu shell and PWA manifest/service worker verified, WooCommerce publishing verified against a mock REST API, backup/restore drill passes, `govulncheck` 0 affecting called code, production npm audits clean. The race detector now passes locally with **0 data races** using GCC 16.2 from w64devkit.
 
 Details and CI recipe: [`docs/TESTING.md`](docs/TESTING.md).
 
@@ -157,4 +157,4 @@ The system reads **public** product information only. It does not bypass CAPTCHA
 - Rate limiting: general API quotas are in-process; login and password-reset brute-force counters are shared through MySQL. Use a gateway limiter when scaling horizontally.
 - Direct backend extraction cannot handle client-only rendered marketplaces; the extension is the primary interface there.
 - Legal pages and `LICENSE` are operational drafts that still need a lawyer's review and the real entity details.
-- The race detector needs a C compiler; `docs/TESTING.md` documents the LLVM-MinGW setup used for the local pass.
+- The race detector runs with GCC 16.2 from `D:\tools\w64devkit\bin` (added to the user PATH); `docs/TESTING.md` documents the command.

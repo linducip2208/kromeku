@@ -9,7 +9,7 @@
 |---|---|---|
 | Static analysis (gosec) | `go run github.com/securego/gosec/v2/cmd/gosec@latest ./...` | **0 open issues** after triage; 22 justified `#nosec` annotations |
 | Vulnerability scan | `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` | 0 vulnerabilities affecting called code |
-| Race detector | `go test -race ./internal/... -count=1` | **pass**, 0 data races (LLVM-MinGW clang 23.1.6) |
+| Race detector | `go test -race ./internal/... -count=1` | **pass**, 0 data races (w64devkit GCC 16.2) |
 | Go vet | `go vet ./...` | clean |
 | gofmt | `gofmt -l .` | clean |
 | npm audit (production deps) | `npm audit --omit=dev` | 0 (web, extension) |
@@ -45,7 +45,7 @@ Adding a negative-timestamp guard made `VerifyTOTP` abort the whole window check
 
 ## 3. Race detector
 
-Previously blocked on Windows (no C compiler). LLVM-MinGW (clang 23.1.6) was installed and the detector now runs locally:
+Previously blocked on Windows (no C compiler). w64devkit GCC 16.2 was installed and the detector now runs locally:
 
 ```text
 ok  universalscraper/internal/catalog      1.818s

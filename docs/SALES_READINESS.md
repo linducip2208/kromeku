@@ -31,7 +31,7 @@ The engineering score was already high. What was missing was the commercial shel
 | WooCommerce credentials | AES-GCM encrypted; never returned by the API; SSRF-guarded client |
 | Repository visibility | **public (HTTP 200)** — still blocks source-code exclusivity |
 
-**Security score: 8.6/10.** Strong application security for a pilot. Medium findings: extension host permissions are `http(s)://*/*`; WooCommerce TLS verification can be disabled per store; no race-detector run on the current host (no C compiler); live WooCommerce/payment stores not verified.
+**Security score: 8.6/10.** Strong application security for a pilot. Medium findings: extension host permissions are `http(s)://*/*`; WooCommerce TLS verification can be disabled per store; race detector now passes (0 races, GCC 16.2/w64devkit); live WooCommerce/payment stores not verified.
 
 **Commercial score: 78/100.** The product now has a coherent marketplace → WooCommerce story, a working publisher, tests, docs and branded UI. Remaining blockers for a full-price sale: public repository, real-store proof, Chrome Web Store listing, live payment verification, and enterprise items (variable products, scheduled sync, scale benchmark).
 
@@ -50,7 +50,7 @@ The engineering score was already high. What was missing was the commercial shel
 | No favicon | `web/public/favicon.svg` | `index.html` link |
 | No deploy artifacts in repo | `Dockerfile`, `docker-compose.yml`, `.dockerignore`, systemd units, Nginx vhost, env templates | `deploy/`, root files |
 | Empty workspace crashed the dashboard | `analytics/overview` returned `null` arrays and `Overview.tsx` dereferenced them | fixed backend + frontend; `empty-account-check.mjs` now covers 22 routes |
-| No race-detector proof | Installed LLVM-MinGW and ran `go test -race ./internal/...` | pass, 0 data races (incl. integration suite) |
+| No race-detector proof | GCC 16.2 (w64devkit) installed; ran `go test -race ./internal/...` | pass, 0 data races (incl. integration suite) |
 | No static-analysis baseline | `gosec` triaged end to end | 58 findings -> 0 open; 5 real fixes (TOTP time, port bounds, path containment, file mode, goroutine context) |
 | Restore procedure untested | `scripts/backup-restore-drill.ps1` | dump + restore + 11 table counts + migration checksums identical |
 | No store assets | 4 dashboard screenshots 1280x800, 440x280 promo tile, listing copy, permission justifications | `deploy/chrome-store/` |

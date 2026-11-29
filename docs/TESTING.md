@@ -125,16 +125,16 @@ Expected: `govulncheck` reports 0 vulnerabilities affecting called code; product
 
 ### Race detector
 
-`go test -race` needs cgo and a C compiler. On this Windows host the detector now runs with LLVM-MinGW (clang 23.1.6) added to `PATH`:
+`go test -race` needs cgo and a C compiler. On this Windows host the detector runs with **w64devkit GCC 16.2** installed at `D:\tools\w64devkit\bin` and added to the user `PATH`:
 
 ```powershell
-$env:Path = [Environment]::GetEnvironmentVariable("Path","User") + ";" + $env:Path
+$env:Path = "D:\tools\w64devkit\bin;" + $env:Path
 $env:CGO_ENABLED = "1"
 cd backend
 go test -race ./internal/... -count=1
 ```
 
-Result (29 November 2026): all seven packages pass, **0 data races**, including the 247 s MySQL integration suite. `.github/workflows/ci.yml` runs the same command on Linux on every push.
+Result (29 November 2026): all nine test packages pass, **0 data races**, including the MySQL integration suite (~282 s). `.github/workflows/ci.yml` runs the same command on Linux on every push. A local helper is available as `./scripts/race.ps1 [-Pattern ./internal/...]`.
 
 ### gosec
 

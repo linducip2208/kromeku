@@ -51,7 +51,7 @@ Method: source review, threat-focused tests, `gosec`, `govulncheck`, npm audits,
 | Extension host permissions `http(s)://*/*` | Medium | Required for arbitrary product pages; move to `optional_host_permissions` with a runtime prompt before Chrome Web Store submission |
 | No per-store publishing concurrency cap | Low | Queue workers are bounded globally; a single store can receive parallel requests |
 | Real WooCommerce store not tested | Medium | Mock server covers protocol; operator must run the connection test against their store |
-| Race detector unavailable on this host | Low (process) | `gcc` missing; CI should run `CGO_ENABLED=1 go test -race ./internal/...` |
+| Race detector | Resolved | GCC 16.2 (w64devkit) installed; `CGO_ENABLED=1 go test -race ./internal/...` passes with 0 races |
 
 ## 5. Secrets hygiene
 
