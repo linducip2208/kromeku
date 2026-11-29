@@ -340,6 +340,24 @@ func RequireRole(roles ...string) func(http.Handler) http.Handler {
 	}
 }
 
+// RequirePermission allows the request when the principal holds any of the
+// listed permission keys. Owners and platform admins hold "*" and pass every
+// check. It is the preferred replacement for RequireRole on product surfaces.
+func RequirePermission(perms ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			for _, p := range perms {
+				if identity.HasScope(r.Context(), p) {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			httpx.Fail(w, r, apperr.New(http.StatusForbidden, "insufficient_permission",
+				"This action requires one of: "+strings.Join(perms, ", ")))
+		})
+	}
+}
+
 // RequirePlatformAdmin guards the platform console endpoints.
 func RequirePlatformAdmin() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

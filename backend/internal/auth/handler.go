@@ -61,18 +61,22 @@ func (h *Handler) Routes(r chi.Router) {
 
 	r.Route("/users", func(r chi.Router) {
 		r.Get("/", h.listUsers)
-		r.With(httpapi.RequireRole(RoleAdmin)).Post("/", h.createUser)
-		r.With(httpapi.RequireRole(RoleAdmin)).Patch("/{id}", h.updateUser)
-		r.With(httpapi.RequireRole(RoleAdmin)).Delete("/{id}", h.disableUser)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Post("/", h.createUser)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Patch("/{id}", h.updateUser)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Delete("/{id}", h.disableUser)
 		r.With(httpapi.RequireRole(RoleOwner)).Post("/{id}/transfer-owner", h.transferOwner)
-		r.With(httpapi.RequireRole(RoleAdmin)).Get("/invitations", h.listInvites)
-		r.With(httpapi.RequireRole(RoleAdmin)).Post("/invitations", h.invite)
-		r.With(httpapi.RequireRole(RoleAdmin)).Delete("/invitations/{id}", h.revokeInvite)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Get("/invitations", h.listInvites)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Post("/invitations", h.invite)
+		r.With(httpapi.RequirePermission(PermUsersManage)).Delete("/invitations/{id}", h.revokeInvite)
 	})
 
+	r.Get("/roles", h.listRoles)
+	r.Get("/permissions", h.listPermissions)
+	r.With(httpapi.RequirePermission(PermUsersManage)).Patch("/roles/{key}", h.updateRolePermissions)
+
 	r.Get("/organization", h.getTenant)
-	r.With(httpapi.RequireRole(RoleAdmin)).Patch("/organization", h.updateTenant)
-	r.With(httpapi.RequireRole(RoleAdmin)).Post("/organization/onboarding/complete", h.completeOnboarding)
+	r.With(httpapi.RequirePermission(PermSettingsManage)).Patch("/organization", h.updateTenant)
+	r.With(httpapi.RequirePermission(PermSettingsManage)).Post("/organization/onboarding/complete", h.completeOnboarding)
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
@@ -365,6 +369,43 @@ func (h *Handler) revokeInvite(w http.ResponseWriter, r *http.Request) {
 	}
 	audit.Write(r.Context(), h.db, r, "user.invite_revoke", "invitation", chi.URLParam(r, "id"), nil)
 	httpx.NoContent(w)
+}
+
+// ------------------------------------------------------------- roles -------
+
+func (h *Handler) listRoles(w http.ResponseWriter, r *http.Request) {
+	p := identity.Must(r.Context())
+	roles, err := h.svc.Roles(r.Context(), p.TenantID)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.OK(w, r, roles, nil)
+}
+
+func (h *Handler) listPermissions(w http.ResponseWriter, r *http.Request) {
+	httpx.OK(w, r, PermissionCatalog(), nil)
+}
+
+func (h *Handler) updateRolePermissions(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Permissions []string `json:"permissions"`
+	}
+	if err := httpx.DecodeJSON(w, r, &in, 32<<10); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	p := identity.Must(r.Context())
+	role := chi.URLParam(r, "key")
+	updated, err := h.svc.SetRolePermissions(r.Context(), p.TenantID, role, p.UserID, in.Permissions)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	audit.Write(r.Context(), h.db, r, "role.permissions_update", "role", role, map[string]any{
+		"permissions": updated.Permissions,
+	})
+	httpx.OK(w, r, updated, nil)
 }
 
 func (h *Handler) acceptInvite(w http.ResponseWriter, r *http.Request) {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../lib/api";
 import { fmtDate, fmtDateTime, statusTone } from "../lib/format";
-import type { AuditEntry, Entitlements, Tenant, User } from "../lib/types";
+import type { AuditEntry, Entitlements, PermissionDef, RoleDef, Tenant, User } from "../lib/types";
 import { useQuery } from "../lib/useQuery";
 import { Badge, Button, Card, CopyButton, DataTable, EmptyState, Field, Modal, PageHeader } from "../components/ui";
 import { useToast } from "../context/ToastContext";
@@ -19,6 +19,8 @@ export function UsersPage() {
   const { push } = useToast();
   const { user: me, isAdmin, reload } = useAuth();
   const users = useQuery<{ users: User[]; invitations: Invitation[] }>("/users");
+  const roles = useQuery<RoleDef[]>("/roles");
+  const catalog = useQuery<PermissionDef[]>("/permissions");
   const [inviteOpen, setInviteOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [invite, setInvite] = useState({ email: "", role: "analyst" });
@@ -26,6 +28,9 @@ export function UsersPage() {
   const [inviteResult, setInviteResult] = useState<{ accept_url: string; invite_token: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editRole, setEditRole] = useState<RoleDef | null>(null);
+  const [rolePerms, setRolePerms] = useState<string[]>([]);
+  const [roleBusy, setRoleBusy] = useState(false);
 
   const sendInvite = async () => {
     setBusy(true);
@@ -90,6 +95,35 @@ export function UsersPage() {
       push(err instanceof ApiError ? err.message : "Transfer failed", "error");
     }
   };
+
+  const openRole = (role: RoleDef) => {
+    setEditRole(role);
+    setRolePerms([...role.permissions]);
+  };
+
+  const togglePerm = (key: string) => {
+    setRolePerms((current) => current.includes(key) ? current.filter((p) => p !== key) : [...current, key]);
+  };
+
+  const saveRole = async () => {
+    if (!editRole) return;
+    setRoleBusy(true);
+    try {
+      await api.patch(`/roles/${editRole.key}`, { permissions: rolePerms });
+      push(`${editRole.name} permissions updated`, "success");
+      setEditRole(null);
+      roles.reload();
+    } catch (err) {
+      push(err instanceof ApiError ? err.message : "Could not save role", "error");
+    } finally {
+      setRoleBusy(false);
+    }
+  };
+
+  const permissionGroups = (catalog.data ?? []).reduce<Record<string, PermissionDef[]>>((acc, p) => {
+    (acc[p.group] ??= []).push(p);
+    return acc;
+  }, {});
 
   return (
     <>
@@ -159,6 +193,44 @@ export function UsersPage() {
         />
       </Card>
 
+      <Card title="Roles & permissions" subtitle="Tune what each role can do. The owner role always keeps full access." style={{ marginTop: 16 }} padded={false}>
+        <DataTable
+          rows={roles.data ?? []}
+          loading={roles.loading}
+          error={roles.error?.message}
+          rowKey={(r) => r.key}
+          empty={<p className="muted small" style={{ padding: 14 }}>Role catalogue unavailable.</p>}
+          columns={[
+            {
+              key: "role",
+              header: "Role",
+              render: (r) => (
+                <div className="cell-main">
+                  <strong>{r.name}</strong>
+                  <span>{r.description}</span>
+                </div>
+              ),
+            },
+            { key: "members", header: "Members", render: (r) => <Badge tone="neutral">{r.members}</Badge> },
+            {
+              key: "permissions",
+              header: "Access",
+              render: (r) => r.permissions.includes("*")
+                ? <Badge tone="accent">Full access</Badge>
+                : <span className="muted small">{r.permissions.length} permissions</span>,
+            },
+            {
+              key: "actions",
+              header: "",
+              align: "right",
+              render: (r) => r.editable && isAdmin
+                ? <Button size="sm" variant="ghost" onClick={() => openRole(r)}>Edit</Button>
+                : <span className="muted tiny">{r.editable ? "Read only" : "Locked"}</span>,
+            },
+          ]}
+        />
+      </Card>
+
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite a member" description="Email delivery is not simulated: the accept link is returned once so you can share it securely." footer={<><Button onClick={() => setInviteOpen(false)}>Cancel</Button><Button variant="primary" loading={busy} onClick={() => void sendInvite()} disabled={!invite.email.trim()}>Create invite</Button></>}>
         {error && <div className="error-state" style={{ marginBottom: 12 }}><div><strong>Invite failed</strong><p>{error}</p></div></div>}
         <div className="stack">
@@ -169,6 +241,27 @@ export function UsersPage() {
             </select>
           </Field>
           <p className="muted tiny">Admin: full workspace access except ownership transfer. Manager: catalog and commerce. Analyst: read plus extraction. Viewer: read only.</p>
+        </div>
+      </Modal>
+
+      <Modal open={!!editRole} onClose={() => setEditRole(null)} wide title={`Permissions for ${editRole?.name ?? ""}`} description="Changes apply to every member with this role. Sessions pick up the new set within 30 seconds." footer={<><Button onClick={() => setEditRole(null)}>Cancel</Button><Button variant="primary" loading={roleBusy} onClick={() => void saveRole()} disabled={rolePerms.length === 0}>Save permissions</Button></>}>
+        <div className="stack" style={{ maxHeight: "60vh", overflowY: "auto" }}>
+          {Object.entries(permissionGroups).map(([group, items]) => (
+            <div key={group}>
+              <p className="muted tiny" style={{ textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>{group}</p>
+              <div className="grid grid-2">
+                {items.map((p) => (
+                  <label className="checkline" key={p.key} title={p.description}>
+                    <input type="checkbox" checked={rolePerms.includes(p.key)} onChange={() => togglePerm(p.key)} />
+                    <span>
+                      {p.label}
+                      <span className="muted tiny" style={{ display: "block" }}>{p.key}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </Modal>
 
@@ -201,7 +294,8 @@ export function UsersPage() {
 
 export function SettingsPage() {
   const { push } = useToast();
-  const { reload, isAdmin, entitlements } = useAuth();
+  const { reload, can, entitlements } = useAuth();
+  const canManageSettings = can("settings:manage");
   const organization = useQuery<{ organization: Tenant; entitlements: Entitlements }>("/organization");
   const settings = useQuery<{ settings: Record<string, unknown>; defaults: Record<string, unknown> }>("/settings");
   const audit = useQuery<AuditEntry[]>("/audit-logs?per_page=20");
@@ -327,16 +421,16 @@ export function SettingsPage() {
       <div className="grid grid-2">
         <Card title="Organization profile">
           <div className="form-grid">
-            <Field label="Workspace name"><input className="input" value={org.name ?? ""} onChange={(e) => setOrg("name", e.target.value)} disabled={!isAdmin} /></Field>
-            <Field label="Legal name"><input className="input" value={org.legal_name ?? ""} onChange={(e) => setOrg("legal_name", e.target.value)} disabled={!isAdmin} /></Field>
-            <Field label="Tax ID"><input className="input" value={org.tax_id ?? ""} onChange={(e) => setOrg("tax_id", e.target.value)} disabled={!isAdmin} /></Field>
-            <Field label="Phone"><input className="input" value={org.phone ?? ""} onChange={(e) => setOrg("phone", e.target.value)} disabled={!isAdmin} /></Field>
-            <Field label="Currency"><input className="input" maxLength={3} value={org.currency ?? "IDR"} onChange={(e) => setOrg("currency", e.target.value.toUpperCase())} disabled={!isAdmin} /></Field>
-            <Field label="Timezone"><input className="input" value={org.timezone ?? "Asia/Jakarta"} onChange={(e) => setOrg("timezone", e.target.value)} disabled={!isAdmin} /></Field>
-            <Field label="Address" className="span-2"><input className="input" value={org.address ?? ""} onChange={(e) => setOrg("address", e.target.value)} disabled={!isAdmin} /></Field>
+            <Field label="Workspace name"><input className="input" value={org.name ?? ""} onChange={(e) => setOrg("name", e.target.value)} disabled={!canManageSettings} /></Field>
+            <Field label="Legal name"><input className="input" value={org.legal_name ?? ""} onChange={(e) => setOrg("legal_name", e.target.value)} disabled={!canManageSettings} /></Field>
+            <Field label="Tax ID"><input className="input" value={org.tax_id ?? ""} onChange={(e) => setOrg("tax_id", e.target.value)} disabled={!canManageSettings} /></Field>
+            <Field label="Phone"><input className="input" value={org.phone ?? ""} onChange={(e) => setOrg("phone", e.target.value)} disabled={!canManageSettings} /></Field>
+            <Field label="Currency"><input className="input" maxLength={3} value={org.currency ?? "IDR"} onChange={(e) => setOrg("currency", e.target.value.toUpperCase())} disabled={!canManageSettings} /></Field>
+            <Field label="Timezone"><input className="input" value={org.timezone ?? "Asia/Jakarta"} onChange={(e) => setOrg("timezone", e.target.value)} disabled={!canManageSettings} /></Field>
+            <Field label="Address" className="span-2"><input className="input" value={org.address ?? ""} onChange={(e) => setOrg("address", e.target.value)} disabled={!canManageSettings} /></Field>
           </div>
           <div className="row" style={{ marginTop: 14 }}>
-            <Button variant="primary" loading={busy} disabled={!isAdmin} onClick={() => void saveOrg()}>Save profile</Button>
+            <Button variant="primary" loading={busy} disabled={!canManageSettings} onClick={() => void saveOrg()}>Save profile</Button>
             <span className="muted tiny">Workspace ID: <span className="mono">{org.id}</span></span>
           </div>
         </Card>

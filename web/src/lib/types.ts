@@ -60,6 +60,24 @@ export interface Session {
   user: User;
   tenant: Tenant;
   entitlements: Entitlements;
+  permissions?: string[];
+}
+
+export interface PermissionDef {
+  key: string;
+  group: string;
+  label: string;
+  description: string;
+}
+
+export interface RoleDef {
+  key: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  is_system: boolean;
+  editable: boolean;
+  members: number;
 }
 
 export interface Meta {

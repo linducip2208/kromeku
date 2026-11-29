@@ -21,15 +21,10 @@ var tenantRoles = map[string]bool{RoleOwner: true, RoleAdmin: true, RoleManager:
 // RolesAllowedForInvite lists roles an administrator may assign.
 var RolesAllowedForInvite = []string{RoleAdmin, RoleManager, RoleAnalyst, RoleViewer}
 
-// ScopesForTenantRole maps interactive roles to credential scopes used by API
-// keys and extension tokens issued on behalf of that user.
-var ScopesForTenantRole = map[string][]string{
-	RoleOwner:   {"*"},
-	RoleAdmin:   {"*"},
-	RoleManager: {"products:read", "products:write", "extractions:read", "extractions:write", "sources:read", "sources:write", "analytics:read", "imports:read", "imports:write", "exports:read", "exports:write", "commerce:read", "commerce:write", "extension:heartbeat"},
-	RoleAnalyst: {"products:read", "extractions:read", "extractions:write", "sources:read", "analytics:read", "imports:read", "exports:read", "exports:write", "commerce:read", "extension:heartbeat"},
-	RoleViewer:  {"products:read", "extractions:read", "sources:read", "analytics:read", "exports:read", "commerce:read", "extension:heartbeat"},
-}
+// ScopesForTenantRole maps roles to the credential scopes used by API keys and
+// extension tokens. Tenant-level permission overrides are resolved at request
+// time by Service.RolePermissions and intersected with these scopes.
+var ScopesForTenantRole = DefaultRolePermissions
 
 type User struct {
 	ID            string     `json:"id"`
@@ -94,6 +89,7 @@ type Session struct {
 	User         PublicUser            `json:"user"`
 	Tenant       Tenant                `json:"tenant"`
 	Entitlements *billing.Entitlements `json:"entitlements"`
+	Permissions  []string              `json:"permissions"`
 }
 
 type RegisterInput struct {

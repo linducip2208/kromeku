@@ -32,18 +32,22 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/woocommerce/products", h.listProductMaps)
 	r.Get("/woocommerce/stats", h.stats)
 
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/preflight", h.preflight)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/diff", h.diff)
+	r.With(httpapi.RequirePermission("stores:manage")).Get("/woocommerce/stores/{id}/access", h.listAccess)
+	r.With(httpapi.RequirePermission("stores:manage")).Put("/woocommerce/stores/{id}/access", h.setAccess)
+	r.With(httpapi.RequirePermission("stores:manage")).Delete("/woocommerce/stores/{id}/access/{userID}", h.removeAccess)
 
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores", h.createStore)
-	r.With(httpapi.RequireRole("admin")).Patch("/woocommerce/stores/{id}", h.updateStore)
-	r.With(httpapi.RequireRole("admin")).Delete("/woocommerce/stores/{id}", h.deleteStore)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores/{id}/test", h.testStore)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores/{id}/mappings", h.mapCategory)
-	r.With(httpapi.RequireRole("admin")).Delete("/woocommerce/stores/{id}/mappings/{mappingID}", h.deleteMapping)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/publish", h.publish)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/sync", h.sync)
-	r.With(httpapi.RequireRole("admin")).Post("/woocommerce/stores/{id}/products/{productID}/unpublish", h.unpublish)
+	r.With(httpapi.RequirePermission("publish:execute")).Post("/woocommerce/preflight", h.preflight)
+	r.With(httpapi.RequirePermission("publish:execute")).Post("/woocommerce/diff", h.diff)
+
+	r.With(httpapi.RequirePermission("stores:manage")).Post("/woocommerce/stores", h.createStore)
+	r.With(httpapi.RequirePermission("stores:manage")).Patch("/woocommerce/stores/{id}", h.updateStore)
+	r.With(httpapi.RequirePermission("stores:manage")).Delete("/woocommerce/stores/{id}", h.deleteStore)
+	r.With(httpapi.RequirePermission("stores:manage")).Post("/woocommerce/stores/{id}/test", h.testStore)
+	r.With(httpapi.RequirePermission("stores:manage")).Post("/woocommerce/stores/{id}/mappings", h.mapCategory)
+	r.With(httpapi.RequirePermission("stores:manage")).Delete("/woocommerce/stores/{id}/mappings/{mappingID}", h.deleteMapping)
+	r.With(httpapi.RequirePermission("publish:execute")).Post("/woocommerce/publish", h.publish)
+	r.With(httpapi.RequirePermission("publish:execute")).Post("/woocommerce/sync", h.sync)
+	r.With(httpapi.RequirePermission("publish:execute")).Post("/woocommerce/stores/{id}/products/{productID}/unpublish", h.unpublish)
 }
 
 func (h *Handler) listStores(w http.ResponseWriter, r *http.Request) {
@@ -53,11 +57,19 @@ func (h *Handler) listStores(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, r, err)
 		return
 	}
+	list, err = h.filterStores(r.Context(), p, list)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
 	httpx.OK(w, r, list, nil)
 }
 
 func (h *Handler) getStore(w http.ResponseWriter, r *http.Request) {
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, chi.URLParam(r, "id"), "view") {
+		return
+	}
 	st, err := h.svc.GetStore(r.Context(), p.TenantID, chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -128,6 +140,9 @@ func (h *Handler) testStore(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, chi.URLParam(r, "id"), "view") {
+		return
+	}
 	categories, err := h.svc.Categories(r.Context(), p.TenantID, chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -138,6 +153,9 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) categorySuggestions(w http.ResponseWriter, r *http.Request) {
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, chi.URLParam(r, "id"), "view") {
+		return
+	}
 	q := r.URL.Query()
 	limit, _ := strconv.Atoi(q.Get("limit"))
 	list, err := h.svc.SuggestCategories(r.Context(), p.TenantID, chi.URLParam(r, "id"),
@@ -167,6 +185,9 @@ func (h *Handler) preflight(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, in.StoreID, "publish") {
+		return
+	}
 	results, err := h.svc.Preflight(r.Context(), p.TenantID, in.StoreID, in.ProductIDs)
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -193,6 +214,9 @@ func (h *Handler) diff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, in.StoreID, "view") {
+		return
+	}
 	results, err := h.svc.Diff(r.Context(), p.TenantID, in.StoreID, in.ProductIDs)
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -203,6 +227,9 @@ func (h *Handler) diff(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) listMappings(w http.ResponseWriter, r *http.Request) {
 	p := identity.Must(r.Context())
+	if !h.requireStoreAccess(w, r, chi.URLParam(r, "id"), "view") {
+		return
+	}
 	maps, err := h.svc.ListCategoryMaps(r.Context(), p.TenantID, chi.URLParam(r, "id"))
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -245,10 +272,30 @@ func (h *Handler) listProductMaps(w http.ResponseWriter, r *http.Request) {
 	page, perPage, _ := httpx.ParsePagination(r.URL.Query())
 	storeID := strings.TrimSpace(r.URL.Query().Get("store_id"))
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
+	if storeID != "" && !h.requireStoreAccess(w, r, storeID, "view") {
+		return
+	}
 	list, total, err := h.svc.ListProductMaps(r.Context(), p.TenantID, storeID, status, perPage, (page-1)*perPage)
 	if err != nil {
 		httpx.Fail(w, r, err)
 		return
+	}
+	if storeID == "" {
+		levels, restricted, lerr := h.memberStoreLevels(r.Context(), p)
+		if lerr != nil {
+			httpx.Fail(w, r, lerr)
+			return
+		}
+		if restricted {
+			filtered := list[:0]
+			for _, m := range list {
+				if storeLevelRank[levels[m.StoreID]] > 0 {
+					filtered = append(filtered, m)
+				}
+			}
+			list = filtered
+			total = len(list)
+		}
 	}
 	httpx.OK(w, r, list, &httpx.Meta{Pagination: httpx.NewPagination(page, perPage, total)})
 }
@@ -271,6 +318,9 @@ func (h *Handler) unpublish(w http.ResponseWriter, r *http.Request) {
 	p := identity.Must(r.Context())
 	storeID := chi.URLParam(r, "id")
 	productID := chi.URLParam(r, "productID")
+	if !h.requireStoreAccess(w, r, storeID, "publish") {
+		return
+	}
 	res, err := h.svc.Unpublish(r.Context(), p.TenantID, storeID, productID)
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -298,6 +348,11 @@ func (h *Handler) sync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := identity.Must(r.Context())
+	for _, storeID := range in.StoreIDs {
+		if !h.requireStoreAccess(w, r, storeID, "publish") {
+			return
+		}
+	}
 	queued, err := h.svc.EnqueueSync(r.Context(), p.TenantID, in.StoreIDs)
 	if err != nil {
 		httpx.Fail(w, r, err)
@@ -328,6 +383,11 @@ func (h *Handler) enqueue(w http.ResponseWriter, r *http.Request, action string)
 		return
 	}
 	p := identity.Must(r.Context())
+	for _, storeID := range in.StoreIDs {
+		if !h.requireStoreAccess(w, r, storeID, "publish") {
+			return
+		}
+	}
 	queued, skipped, err := h.svc.EnqueuePublish(r.Context(), p.TenantID, in.StoreIDs, in.ProductIDs, in.Status)
 	if err != nil {
 		httpx.Fail(w, r, err)

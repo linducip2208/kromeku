@@ -57,8 +57,8 @@ func (h *Handler) Routes(r chi.Router) {
 
 func (h *Handler) guard(w http.ResponseWriter, r *http.Request) bool {
 	p := identity.Must(r.Context())
-	if p.ActorType != "user" || !identity.HasRole(r.Context(), "admin") {
-		httpx.Fail(w, r, apperr.New(http.StatusForbidden, "forbidden", "Only workspace administrators can manage API keys"))
+	if p.ActorType != "user" || !identity.HasScope(r.Context(), "api_keys:manage") {
+		httpx.Fail(w, r, apperr.New(http.StatusForbidden, "forbidden", "Only members with api_keys:manage can manage API keys"))
 		return false
 	}
 	return true

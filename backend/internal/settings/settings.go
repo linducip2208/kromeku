@@ -81,7 +81,7 @@ func (h *Handler) load(ctx context.Context, tenantID string) map[string]any {
 }
 
 func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
-	if !identity.HasRole(r.Context(), "admin") {
+	if !identity.HasScope(r.Context(), "settings:manage") {
 		httpx.Fail(w, r, apperr.ErrForbidden)
 		return
 	}

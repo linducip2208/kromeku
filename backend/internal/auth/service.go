@@ -45,6 +45,9 @@ type Service struct {
 	mu       sync.Mutex
 	attempts map[string]*loginAttempt
 
+	permMu    sync.RWMutex
+	permCache map[string]permCacheEntry
+
 	sharedLogin    *ratelimit.Limiter
 	sharedRecovery *ratelimit.Limiter
 }
@@ -56,7 +59,8 @@ type loginAttempt struct {
 
 func NewService(db *sql.DB, tm *security.TokenManager, billingSvc *billing.Service, cfg *config.Config, log *slog.Logger, cipher *security.Cipher, mailer mailer.Sender) *Service {
 	return &Service{db: db, repo: NewRepo(db), tm: tm, billing: billingSvc, cfg: cfg, log: log,
-		cipher: cipher, mailer: mailer, attempts: map[string]*loginAttempt{}}
+		cipher: cipher, mailer: mailer, attempts: map[string]*loginAttempt{},
+		permCache: map[string]permCacheEntry{}}
 }
 
 // ------------------------------------------------------------- validation --
@@ -323,9 +327,10 @@ func (s *Service) issueSession(ctx context.Context, u *User, tenant *Tenant, ua,
 	if err != nil {
 		return nil, err
 	}
+	perms, _ := s.RolePermissions(ctx, u.TenantID, u.Role)
 	return &Session{
 		AccessToken: access, TokenType: "Bearer", ExpiresIn: int(s.tm.TTL().Seconds()),
-		RefreshToken: rt.Value, User: u.Public(), Tenant: *tenant, Entitlements: ent,
+		RefreshToken: rt.Value, User: u.Public(), Tenant: *tenant, Entitlements: ent, Permissions: perms,
 	}, nil
 }
 
@@ -399,7 +404,7 @@ func (s *Service) authenticateJWT(ctx context.Context, token string) (*identity.
 	if err != nil || u.Status != "active" || u.TenantID != claims.Tid {
 		return nil, apperr.ErrUnauthorized
 	}
-	p := PrincipalForUser(u)
+	p := s.principalForUser(ctx, u)
 	if u.PlatformAdmin {
 		p.Role = RolePlatformAdmin
 	}
@@ -430,6 +435,8 @@ func (s *Service) authenticateAPIKey(ctx context.Context, token string) (*identi
 		s.repo.TouchAPIKey(ctx, id)
 	}
 	scopes := decodeScopes(scopesRaw)
+	rolePerms, _ := s.RolePermissions(ctx, u.TenantID, u.Role)
+	scopes = intersectScopes(scopes, rolePerms)
 	return &identity.Principal{UserID: u.ID, TenantID: u.TenantID, Email: u.Email, Name: u.Name,
 		Role: u.Role, Scopes: scopes, ActorType: "api_key", TokenID: id}, nil
 }
@@ -451,8 +458,58 @@ func (s *Service) authenticateExtensionToken(ctx context.Context, token string) 
 		s.repo.TouchExtensionToken(ctx, id)
 	}
 	scopes := decodeScopes(scopesRaw)
+	rolePerms, _ := s.RolePermissions(ctx, u.TenantID, u.Role)
+	scopes = intersectScopes(scopes, rolePerms)
 	return &identity.Principal{UserID: u.ID, TenantID: u.TenantID, Email: u.Email, Name: u.Name,
 		Role: u.Role, Scopes: scopes, ActorType: "extension", TokenID: id}, nil
+}
+
+// principalForUser resolves the effective permission set for an interactive
+// session, honouring tenant-level role overrides.
+func (s *Service) principalForUser(ctx context.Context, u *User) *identity.Principal {
+	scopes, err := s.RolePermissions(ctx, u.TenantID, u.Role)
+	if err != nil || len(scopes) == 0 {
+		scopes = defaultPermissions(u.Role)
+	}
+	if u.PlatformAdmin {
+		scopes = []string{"*"}
+	}
+	return &identity.Principal{
+		UserID: u.ID, TenantID: u.TenantID, Email: u.Email, Name: u.Name,
+		Role: u.Role, Scopes: scopes, ActorType: "user",
+	}
+}
+
+// intersectScopes narrows stored credential scopes with the permissions the
+// role currently holds. A "*" on either side means "all", so the other side
+// wins; this makes a demotion take effect without waiting for the key to
+// expire.
+func intersectScopes(stored, role []string) []string {
+	hasAll := func(list []string) bool {
+		for _, s := range list {
+			if s == "*" {
+				return true
+			}
+		}
+		return false
+	}
+	if hasAll(role) {
+		return stored
+	}
+	if hasAll(stored) {
+		return role
+	}
+	allowed := map[string]bool{}
+	for _, s := range role {
+		allowed[s] = true
+	}
+	out := make([]string, 0, len(stored))
+	for _, s := range stored {
+		if allowed[s] {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func decodeScopes(raw []byte) []string {
@@ -483,7 +540,11 @@ func (s *Service) Me(ctx context.Context, p *identity.Principal) (*Session, erro
 	}
 	bal, _ := s.billing.CreditBalance(ctx, u.TenantID)
 	_ = bal
-	return &Session{User: u.Public(), Tenant: *tenant, Entitlements: ent}, nil
+	perms, _ := s.RolePermissions(ctx, u.TenantID, u.Role)
+	if u.PlatformAdmin {
+		perms = []string{"*"}
+	}
+	return &Session{User: u.Public(), Tenant: *tenant, Entitlements: ent, Permissions: perms}, nil
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, p *identity.Principal, name string) (*PublicUser, error) {
